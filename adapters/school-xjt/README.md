@@ -1,31 +1,18 @@
-# school-xjt（西安交通大学）— imperative requestGraph adapter（Track A spike）
+# 西安交通大学教务处公开通知
 
-**首个 imperative requestGraph adapter。状态：可复现验证通过，但尚未进入正式签名发布流程（spike）。**
+状态：**SDK28 社区候选包，只支持直接返回通知 HTML 的页面；合成离线验证通过，未现场验收、未签名发布，许可待确认。** 包 ID 为 `community-xjt-notices`，与退役 V1 `school-xjt` 身份分开。
 
-- **数据**：教务处公开通知 `notice.list`。
-- **为何 imperative**：站点有 JS 反爬挑战（多步握手），需 `ctx.fetch` 自行发起。
-- **不碰学生凭证**：`credentials` 块为空，全程 passthrough；client_id/JSESSIONID 是 origin
-  下发的反爬会话态，由 per-execution jar 管理、执行后即弃（不入凭证库）。
-- **慢车道审查**：合入或发布前需人工复核 `network.allow`、passthrough 与凭证域隔离、
-  `setEphemeralCookie` 的执行期限制，并确认反爬 token 不进入凭证库。
-- **生产化阻塞项**：`index.js` 当前仍硬编码 Chrome/Linux `browser_info`；需改成宿主受控、版本化
-  的浏览器信息策略后，才可进入核心签名发布。
+| 项目 | 范围 |
+|---|---|
+| 能力 | `notice.list`，输出 `elecon.notice.list@1.1` |
+| 来源 | `https://dean.xjtu.edu.cn/`，首页一次只读 GET |
+| 网络 | 仅该 HTTPS origin；不跟随重定向，不登录、不读写凭据 |
+| 参数 | `page` 省略或为 1；正整数 `size` 限制本页输出；`category` 过滤本页分类 |
+| 支持结构 | `div.tz` 的「通知公告」区，同源 `/info/<栏目>/<文章号>.htm` 链接 |
+| 限制 | JS 反爬挑战返回 `notice_challenge_required`，不继续握手；分页未实现 |
 
-## 运行与验证
+旧 V1 spike 的固定 Chrome/Linux 指纹、`ctx.setEphemeralCookie`、Broker jar 和服务器回放均已撤下。当前脚本不会将挑战或维护页误报为「零通知」，不会执行站点 JS、提交挑战或重试。真实站点若要求挑战，本包当前不可取数；需单独设计并验证当前受信浏览器流程后才可扩大支持范围。
 
-B6 运行时已把 B1–B5 编织成可跑的 `ctx.fetch`。服务端回放验证：
+从仓库根运行 `npm run check`。`fixtures/notices.html` 是重新编写的合成结构样本；测试模拟 `fetch`，覆盖正常及空列表、只取通知区、安全链接、日期缺失、HTTP/网络失败、挑战、页面变化和参数，并校验业务 schema。旧录制页面与挑战令牌未迁入现行包，可从 Git 历史查看。
 
-```bash
-cd server
-npm run smoke:xjt
-```
-
-## body-token 缺口（已修补）
-
-~~挑战返回的 `client_id` 只在响应体、无 `Set-Cookie` → jar 抓不到。~~
-**已修补**：经 `ctx.setEphemeralCookie`（ADR-009 §2.4 rev-3 / PR #34 契约 / B4 #37 运行时）写入
-jar ephemeral 分区。四重栅栏由 Broker 强制（仅 passthrough / 不覆盖凭证 / 永不收割 / 执行即弃）。
-
-## 夹具
-
-`fixtures/` 已放入脱敏后的 challenge.html / challenge_response.json / notice.html，供 XJT fetch 回放 smoke 使用。录制方法与脱敏要求见 FLOW.md §5。
+尚未进行真实学校请求、当前客户端导入或签名发布。来源与许可证状态见 [LICENSE.md](LICENSE.md)，各校迁移记录见 [schools.md](../../docs/schools.md)。

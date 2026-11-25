@@ -1,51 +1,57 @@
-/**
- * school-fudan（复旦大学）公开通知 declarative adapter。
- *
- * 当前只接入本科生院公开通知首页；教务系统、研究生系统和生活服务需要另行完成
- * IDS/统一认证、凭证作用域与 contract 审查，不在此 capability 中隐式访问。
- *
- * notice.list：无凭证、单次 GET → declarative（红线 #5）。
- * 分页 URL 形态为 list.htm / list2.htm…，非单一 {page} 模板；首版固定首页。
- */
-import {
-  getAttributeValue,
-  getText,
-  makeUrlAbsolute,
-  normalizeDate,
-  parseDocument,
-  selectAll,
-} from "elecon:html";
+import { getAttributeValue, getText, parseDocument, selectAll } from "elecon:html";
 
-const ORIGIN = "https://jwc.fudan.edu.cn";
+const PAGE = "https://jwc.fudan.edu.cn/9397/list.htm";
 
 export const capabilities = {
-  // 核心按 manifest.requests 代取 `page` 并脱敏后传入；须同步（无 I/O / 无 Promise）。
-  "notice.list": (_ctx, _params, responses) =>
-    parseNotices(responses.page.body, ORIGIN, "本科生院"),
+  async "notice.list"(_ctx, params = {}) {
+    validateParams(params);
+    const response = await fetch(PAGE, { redirect: "manual" });
+    if (!response.ok) throw new Error("notice_http_failed");
+    const items = parseNotices(await response.text());
+    return { items: (params.category && params.category !== "academic" ? [] : items).slice(0, params.size) };
+  },
 };
 
-function parseNotices(html, origin, source) {
-  const doc = parseDocument(html);
-  const items = [];
-  for (const anchor of selectAll("a", doc)) {
-    const href = getAttributeValue(anchor, "href") || "";
-    const title = getText(anchor).replace(/\s+/g, " ").trim();
-    if (!href || !title || !isNoticeLink(href)) continue;
-    const item = {
-      id: (href.match(/([^/?#]+)(?:[?#].*)?$/i)?.[1] || href).replace(/\.html?$/i, ""),
-      title,
-      url: makeUrlAbsolute(href, origin),
-      category: "academic",
-      source,
-    };
-    const date = getAttributeValue(anchor, "data-date") || "";
-    const publishedAt = normalizeDate(date);
-    if (publishedAt !== null) item.publishedAt = publishedAt;
-    items.push(item);
+function validateParams(params) {
+  if (params.page !== undefined && params.page !== 1) throw new Error("notice_pagination_unsupported");
+  if (params.size !== undefined && (!Number.isInteger(params.size) || params.size < 1)) {
+    throw new Error("notice_size_invalid");
   }
-  return { items };
 }
 
-function isNoticeLink(href) {
-  return /\.(?:htm|html)(?:[?#].*)?$/i.test(href) && !/^javascript:/i.test(href);
+function parseNotices(html) {
+  const containers = selectAll(".wp_article_list", parseDocument(html));
+  if (!containers.length) throw new Error("notice_page_changed");
+  const items = [];
+  const seen = new Set();
+  for (const container of containers) {
+    for (const anchor of selectAll("a", container)) {
+      let url;
+      try { url = new URL(getAttributeValue(anchor, "href") || "", PAGE); }
+      catch { continue; }
+      if (url.origin !== new URL(PAGE).origin || url.username || url.password) continue;
+      // WebPlus article URLs and the older synthetic /info fixture shape.
+      const id = /\/c\d+a(\d+)\/page\.htm$/i.exec(url.pathname)?.[1]
+        || /\/info\/\d+\/(\d+)\.html?$/i.exec(url.pathname)?.[1];
+      const title = (getAttributeValue(anchor, "title") || getText(anchor)).replace(/\s+/g, " ").trim();
+      if (!id || !title || seen.has(id)) continue;
+      seen.add(id);
+      const item = { id, title, url: url.href, category: "academic", source: "本科生院" };
+      const publishedAt = date(getAttributeValue(anchor, "data-date"));
+      if (publishedAt) item.publishedAt = publishedAt;
+      items.push(item);
+    }
+  }
+  return items;
+}
+
+// A source calendar day follows the existing notice fixture's UTC convention.
+// Missing/invalid dates remain absent; do not invent a timestamp for them.
+function date(value) {
+  const match = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(value || "");
+  if (!match) return undefined;
+  const day = `${match[1]}-${match[2].padStart(2, "0")}-${match[3].padStart(2, "0")}`;
+  const parsed = new Date(`${day}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day
+    ? parsed.toISOString().replace(".000Z", "Z") : undefined;
 }

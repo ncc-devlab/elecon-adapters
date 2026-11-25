@@ -1,15 +1,8 @@
+import { notices } from "./src/notices.js";
+
 export const capabilities = {
-  "app.announcement": (ctx) => {
-    ctx.log("info", "HelloWorld");
-    return {
-      version: "helloworld-0.1.1",
-      items: [
-        {
-          title: "HelloWorld",
-          content: "HelloWorld",
-          publishedAt: new Date(ctx.now()).toISOString(),
-        },
-      ],
-    };
+  async "notice.list"() {
+    // Return a fresh value: one caller must not mutate later results.
+    return { items: notices.map((notice) => ({ ...notice })) };
   },
 };

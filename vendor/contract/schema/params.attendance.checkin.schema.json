@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "elecon.params.attendance.checkin",
+  "title": "签到页面参数",
+  "description": "ADR-133：用户启动签到时由当前包传入其页面选择。",
+  "type": "object",
+  "properties": {
+    "pageInput": {
+      "type": "string",
+      "maxLength": 8192,
+      "description": "同包页面编码的本次输入，最多 8192 个 Unicode 码点，缺省为空；由包解释。"
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

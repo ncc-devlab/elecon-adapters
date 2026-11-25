@@ -1,17 +1,16 @@
 {
-  "manifestVersion": "1.0",
-  "adapterId": "school-helloworld",
-  "adapterVersion": "0.2.0",
-  "schoolId": "test-helloworld",
-  "displayName": "HelloWorld 通路测试",
-  "trustTier": "official",
-  "runtime": { "engine": "quickjs", "entry": "index.js" },
-  "network": { "allow": ["https://hello.invalid/*"] },
+  "sdkVersion": 28,
+  "id": "community.hello",
+  "version": "1.0.0",
+  "schoolId": "example",
+  "name": "Elecon 离线示例",
+  "network": { "origins": [] },
+  "browser": false,
+  "accounts": [],
   "capabilities": [
-    {
-      "id": "app.announcement",
-      "requestGraph": "imperative",
-      "emits": { "schema": "elecon.app.announcement", "schemaVersion": "1.0" }
-    }
+    { "id": "notice.list", "schema": "elecon.notice.list", "schemaVersion": "1.1" }
+  ],
+  "cards": [
+    { "id": "notices", "type": "notice", "title": "离线示例通知", "defaultVariant": "regular" }
   ]
 }

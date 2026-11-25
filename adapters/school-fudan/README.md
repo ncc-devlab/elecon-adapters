@@ -1,31 +1,20 @@
-# school-fudan（复旦大学）— declarative notice adapter
+# 复旦大学本科生院公开通知
 
-**状态：本科生院公开通知已接入（declarative），尚未签名发布。**
+状态：**SDK28 社区候选包，仅有合成离线验证；未现场验收、未签名发布，许可待确认。** 包 ID 为 `community-fudan-notices`，与退役 V1 `school-fudan` 身份分开；不会迁移旧学校身份或凭据。
 
-- capability：`notice.list`（`requestGraph: declarative`）
-- 来源：`https://jwc.fudan.edu.cn/9397/list.htm`（首页；分页 `listN.htm` 非 `{page}` 模板，首版不代取翻页）
-- 当前不涉及登录、凭证或学生数据。
-- fixture：`fixtures/notice.list.json`（脱敏 HTML + expected）
+| 项目 | 范围 |
+|---|---|
+| 能力 | `notice.list`，输出 `elecon.notice.list@1.1` |
+| 来源 | `https://jwc.fudan.edu.cn/9397/list.htm`，只读首页一次 GET |
+| 网络 | 仅 `https://jwc.fudan.edu.cn`；不跟随重定向，不登录、不读写凭据 |
+| 参数 | `page` 省略或为 1；`size` 为正整数时限制本页输出；`category` 过滤本页分类 |
+| 输出 | 本科生院教学通知；没有可靠日期时省略 `publishedAt` |
+| 错误 | HTTP/重定向失败、列表容器变化显式报错；未知页面不会解释为空通知 |
 
-FDU 测试目录中的教务课表/成绩、研究生系统、校园卡、生活服务和校内空教室属于后续能力，
-需要分别完成统一认证、凭证作用域、专用 schema 或人工安全审查，不能从公开通知 capability
-直接复用会话。
+解析仅接受 `.wp_article_list` 内同源的文章路径，排除导航、脚本链接和重复文章。支持 WebPlus `c…a<文章号>/page.htm` 及历史合成夹具的 `/info/<栏目>/<文章号>.htm`。这只是依据已有结构的实现，不能证明当前真实页面仍采用这些选择器。日期仅使用夹具已有的 `data-date`；不猜测网页缺失的发布时间。
 
-## 待确认事项
+从仓库根运行 `npm run check`。测试用模拟 `fetch` 和合成 HTML，覆盖正常列表、参数、相对地址、重复链接、非法日期、页面变化及 HTTP/网络失败，并校验业务 schema。它们不请求学校网站。
 
-以下内容已在辅助项目 `/home/nancunchild/projects/DanXi` 中看到请求方向，但没有可直接提交的真实
-响应 fixture，因此暂不宣称已完成：
+`fixtures/notice.list.json` 是迁移前保留的合成样本；其中 `responses.page` 只是测试输入，不再表示宿主代取请求。源码现在通过普通 async handler 主动调用 SDK 全局 `fetch`。
 
-- `fdjwgl.fudan.edu.cn` 课表 JSON 的完整课程、周次和节次字段映射。
-- 本科成绩接口是否返回稳定学分字段；当前 DanXi 解析没有使用学分。
-- `gaGrade` 的数字、字母和 P/F 全部取值，以及成绩是否可确定为 final。
-- `id.fudan.edu.cn` Neo/Neo2FA 登录后的 Cookie 是否能由核心 WebView 安全收割并注入教务域。
-- 研究生院通知 DOM 是否仍匹配 DanXi 的 selector；接入时需决定是增加来源参数还是单独 capability。
-- 研究生课表中的 `yjsxktest.fudan.sh.cn` 是否为生产地址及是否支持 HTTPS。
-- 一卡通卡号、币种、金额单位，以及消费流水金额的收支方向。
-- Data Center 数组列定义、电费单位和 Neo2FA 会话边界。
-- 考试、拥挤度、宿舍电费和场馆预约目前没有专用 Elecon capability/schema。
-
-```bash
-npm run check
-```
+教务成绩、课表、统一认证、研究生、校园卡等尚未迁移，不在清单中。来源和许可证状态见 [LICENSE.md](LICENSE.md)，各校迁移记录见 [schools.md](../../docs/schools.md)。发布前仍需维护者、许可确认、真实公开页面核对和当前宿主导入验证。

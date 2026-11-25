@@ -1,26 +1,31 @@
 {
   "name": "elecon-adapters",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "elecon 社区 adapter 仓库。贡献者在此提交学校 adapter；CI 做静态校验、脱敏和凭证等价物检查。",
+  "description": "Elecon community source packages and offline author tooling.",
   "scripts": {
-    "validate": "ELECON_ADAPTERS_ROOT=adapters tsx vendor/tools/src/validator/index.ts",
-    "scan": "tsx vendor/tools/src/scanner/index.ts --path=adapters",
-    "check": "npm run validate && npm run scan && npm run compile && npm run catalog:check",
-    "compile": "tsx vendor/tools/src/adapter-policy/check-adapters.ts",
-    "bundle": "node scripts/build-bundle.mjs",
-    "catalog": "node scripts/catalog.mjs --write",
-    "catalog:check": "node scripts/catalog.mjs --check"
+    "list": "node --import tsx scripts/packages.mjs list",
+    "validate": "node --import tsx scripts/packages.mjs check",
+    "build": "node --import tsx scripts/packages.mjs build",
+    "scan": "node --import tsx scripts/scan.mjs",
+    "test": "node --import tsx --test tests/*.test.mjs adapters/*/tests/*.test.mjs",
+    "sdk:check": "tsc -p vendor/contract/script-sdk/tsconfig.json",
+    "check": "npm run sdk:check && npm run validate && npm run scan && npm test",
+    "scripts:sign": "node --import tsx vendor/tools/src/script/sign.ts",
+    "scripts:package": "node --import tsx vendor/tools/src/script/package.ts"
   },
   "dependencies": {
-    "@elecon/broker-primitives": "file:./vendor/packages/broker-primitives",
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1"
   },
   "devDependencies": {
     "esbuild": "^0.28.1",
     "tsx": "^4.19.0",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "@types/node": "^22.0.0"
+  },
+  "engines": {
+    "node": ">=20.19"
   }
 }
