@@ -4,7 +4,7 @@
 
 > 本仓库提交的是**未签名素材**。进入正式分发前必须完成维护者复核和签名。
 
-> **术语对齐（ADR-022 / ADR-023）**：本指南已按核心仓 `adr_022_request_graph`（`mode → per-capability requestGraph`）与 `adr_023_declarative_dataflow`（`bind`/`compute`/`inject` 声明式跨请求数据流）更新。这些能力随核心仓合并（`NanCunChild/elecon#93`）后的**下次 `vendor/` 镜像**在本仓生效——在镜像落地前，`vendor/` 副本与本地 `npm run check` 校验器仍是旧版（仍按 `mode`/`parser` 判定），一切以核心仓 ADR 为准。校验脚本本身的适配另行跟进。
+> **术语与校验器（ADR-022 / ADR-023）**：本指南按核心仓 `adr_022_request_graph`（`mode → per-capability requestGraph`）与 `adr_023_declarative_dataflow`（`bind`/`compute`/`inject` 声明式跨请求数据流）编写。当前 `vendor/` 已同步到核心 `2dc9811f`（2026-11-17，核心 v1 重置前最后一个保留 adapter 工具链的快照），本地 `npm run check` 使用的就是这套校验器。该快照之后核心不再维护 adapter 契约，`vendor/` 进入冻结状态，后续变更由本仓自行负责。
 
 ## 目录结构
 
@@ -71,9 +71,9 @@ ADR-022 起，**模式是能力级的**（不再是全 adapter 一个 `mode`）�
 
 - **schema 合规**：manifest 通过 schema；capability 须在 registry；release 下 **sideload 的每个 capability 必须是 declarative requestGraph**（红线 #5）。
 - **越薄越好（约束的是能力 / 信任面）**：declarative adapter 不联网、不持凭证、无副作用；但**功能上越重越好**——归一化 / 校本派生尽量压进这层。「薄」约束的是能力面，不是功能复杂度。
-- **夹具脱敏**：绝不提交真实学生数据或凭证等价物。抓包后务必用占位替换真实值。
+- **夹具脱敏**：绝不提交真实学生数据或凭证等价物。抓包后务必用占位替换真实值。仓库不再内置 PII / 凭证等价物扫描器，提交前由贡献者与维护者人工复核。
 - **stdlibMin**：若使用较新的 `elecon:html` API，声明不高于当前副本的版本。
-- **编译与越权**：`npm run check` 会编译每个 entry，拒绝非 `elecon:html` import，并拒绝纯解析能力的网络、凭证和动态执行 API。
+- **编译与越权**：`npm run check` 执行 `validate`（manifest/schema）与 `compile`（编译每个 entry、拒绝非 `elecon:html` import、拒绝纯解析能力的网络、凭证和动态执行 API）。
 - **catalog**：catalog 必须通过 schema 和 capability registry 校验。
 - **bundle/digest**：本仓库只生成 unsigned 交接物，发布前重新计算 digest 并完成签名。
 - **bundle 可打包**：`npm run bundle` 在本地执行签发侧闸门——目录里**每个文件**要么进 envelope、

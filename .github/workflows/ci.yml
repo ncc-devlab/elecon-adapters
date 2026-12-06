@@ -1,7 +1,7 @@
 name: adapter-ci
 
-# 公开 adapters 仓的静态闸门。
-# 这里不签名：bundle/digest 复核、签名和 catalog 发布属于发布流程。
+# 公开 adapters 仓的静态闸门：manifest/schema 校验 + 编译/import/策略检查。
+# 这里不签名：bundle/digest 复核与签名/分发属于发布流程，不进入 CI。
 
 on:
   pull_request:
@@ -21,5 +21,5 @@ jobs:
       - name: Install (vendored 校验器依赖)
         run: npm ci
 
-      - name: Public adapter checks（manifest / fixture / PII）
+      - name: Public adapter checks（manifest / compile）
         run: npm run check

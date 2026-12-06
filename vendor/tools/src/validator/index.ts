@@ -28,7 +28,7 @@
  * adapter-fixture-replay.smoke.ts 执行；本文件负责在执行前关闭 fixture 输入形状。
  *
  *   运行：cd tools && npm run validate                  # 校验 adapters/ 下全部
- *         cd tools && npm run validate -- --adapter=../adapters/_template/declarative
+ *         cd tools && npm run validate -- --adapter=../tests/fixtures/legacy-adapters/declarative
  */
 
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
@@ -70,8 +70,8 @@ export interface Finding {
 }
 
 interface RegistryEntry {
-  emits: { schema: string; schemaVersion: string };
-  params?: { schema: string; schemaVersion: string };
+  emits: { schema: string; schemaVersion: string; previousVersions?: string[] };
+  params?: { schema: string; schemaVersion: string; previousVersions?: string[] };
 }
 
 interface CapabilityDecl {
@@ -146,7 +146,7 @@ interface Contract {
   responseMaskerValidate: ValidateFunction;
   registry: Record<string, RegistryEntry>;
   /** 按 schema $id 取域 schema 的校验函数；未落盘的返回 undefined。 */
-  schemaFor: (id: string) => ValidateFunction | undefined;
+  schemaFor: (id: string, version?: string) => ValidateFunction | undefined;
   /** 当前可用的 elecon:html stdlib 版本（读自 adapters/_stdlib/package.json）；读不到=null（C10 降级为 warn）。 */
   stdlibVersion: string | null;
 }
@@ -198,6 +198,38 @@ export function loadContract(): Contract {
     }
   }
 
+  // ADR-048/055: previousVersions is explicit for both output and parameters,
+  // never an inferred same-major range. Keep exact historical descriptors.
+  const schemaVersions = new Map<string, ValidateFunction>();
+  for (const [capability, entry] of Object.entries(registryRaw.capabilities)) {
+    for (const descriptor of [entry.emits, entry.params]) {
+      if (!descriptor) continue;
+      const current = ajv.getSchema(descriptor.schema);
+      if (current) schemaVersions.set(`${descriptor.schema}\0${descriptor.schemaVersion}`, current);
+      for (const version of descriptor.previousVersions ?? []) {
+        if (
+          !/^[a-z][a-z0-9.]*$/.test(capability) ||
+          !/^elecon\.[a-z][a-z0-9.]*$/.test(descriptor.schema) ||
+          !/^\d+\.\d+$/.test(version)
+        ) {
+          throw new Error("invalid historical schema reference");
+        }
+        const historical = readJson<Record<string, unknown>>(
+          join(
+            contractDir,
+            "schema-versions",
+            descriptor.schema.slice("elecon.".length),
+            `${version}.schema.json`,
+          ),
+        );
+        if (historical.$id !== descriptor.schema) throw new Error("historical schema identity mismatch");
+        const historicalAjv = new Ajv2020({ allErrors: true, strict: false });
+        addFormats(historicalAjv);
+        schemaVersions.set(`${descriptor.schema}\0${version}`, historicalAjv.compile(historical));
+      }
+    }
+  }
+
   // 当前 stdlib 版本（供 C10 stdlibMin 校验）。读不到不致命 → null，C10 降级 warn。
   let stdlibVersion: string | null = null;
   try {
@@ -211,7 +243,10 @@ export function loadContract(): Contract {
     manifestValidate,
     responseMaskerValidate,
     registry: registryRaw.capabilities,
-    schemaFor: (id) => ajv.getSchema(id) as ValidateFunction | undefined,
+    schemaFor: (id, version) =>
+      version == null
+        ? (ajv.getSchema(id) as ValidateFunction | undefined)
+        : schemaVersions.get(`${id}\0${version}`),
     stdlibVersion,
   };
 }
@@ -391,7 +426,11 @@ export function checkManifest(
       continue;
     }
     // C2 emits 与 registry 一致（防 schema 漂移）
-    if (cap.emits?.schema !== reg.emits.schema || cap.emits?.schemaVersion !== reg.emits.schemaVersion) {
+    if (
+      cap.emits?.schema !== reg.emits.schema ||
+      (cap.emits?.schemaVersion !== reg.emits.schemaVersion &&
+        !reg.emits.previousVersions?.includes(cap.emits?.schemaVersion))
+    ) {
       findings.push({
         level: "error",
         code: "C2_emits_mismatch",
@@ -410,7 +449,8 @@ export function checkManifest(
       registeredParams &&
       declaredParams &&
       (declaredParams.schema !== registeredParams.schema ||
-        declaredParams.schemaVersion !== registeredParams.schemaVersion)
+        (declaredParams.schemaVersion !== registeredParams.schemaVersion &&
+          !registeredParams.previousVersions?.includes(declaredParams.schemaVersion)))
     ) {
       findings.push({
         level: "error",
@@ -949,7 +989,7 @@ function checkFixtures(dir: string, manifest: Manifest, contract: Contract): Fin
         });
       }
     }
-    const validate = contract.schemaFor(cap.emits.schema);
+    const validate = contract.schemaFor(cap.emits.schema, cap.emits.schemaVersion);
     if (!validate) {
       findings.push({
         level: "warn",
@@ -1068,7 +1108,33 @@ function checkResponseMaskerFiles(
     return [{ level: "error", code: "RM0_policy_unparseable", message: "masker.json 解析失败" }];
   }
 
-  return checkResponseMasker(policy, manifest, schemaValidate, intendedTier);
+  const findings = checkResponseMasker(policy, manifest, schemaValidate, intendedTier);
+  const rules = Array.isArray(policy.rules) ? policy.rules : [];
+
+  // RM17（error）：handle 目标规则的投影义务（ADR-026 §3）在 P1-08 前**没有运行时执行方**
+  // （dataflow bind 只提取、不投影）。签发这种策略 = 签出一个运行时必拒载的 bundle，故发布门
+  // 直接拦下；P1-08 落地后与两端装配门同批解除。
+  const handleRules = rules.filter((rule) => rule?.capture?.destination?.kind === "handle");
+  if (handleRules.length > 0) {
+    findings.push({
+      level: "error",
+      code: "RM17_handle_target_unsupported",
+      message: `masker.json 含 ${handleRules.length} 条 handle 目标规则（如 '${handleRules[0]?.id}'）：P1-08 前运行时无投影执行方，装配处必拒载（ADR-026 §3 / §2.7.1）`,
+    });
+  }
+
+  // RM18（warn）：header 源规则只在客户端可执行。服务端 WHATWG fetch 无法证明响应头原始基数，
+  // 运行时一律 fail-closed（ADR-026 §2.7.2）——签发不拦，但提醒该规则在服务端不会生效。
+  const headerRules = rules.filter((rule) => rule?.capture?.source === "header");
+  if (headerRules.length > 0) {
+    findings.push({
+      level: "warn",
+      code: "RM18_header_source_server_unattested",
+      message: `masker.json 含 ${headerRules.length} 条 header 源规则：服务端传输无法证明原始头基数，运行时一律 fail-closed（ADR-026 §2.7.2），仅客户端可执行`,
+    });
+  }
+
+  return findings;
 }
 
 /**
