@@ -1,0 +1,12 @@
+[
+  {
+    "name": "schedule-week-view",
+    "page": "feature/schedule",
+    "expect": { "label": "周总览" }
+  },
+  {
+    "name": "library-search-view",
+    "page": "feature/library",
+    "expect": { "label": "图书查询" }
+  }
+]

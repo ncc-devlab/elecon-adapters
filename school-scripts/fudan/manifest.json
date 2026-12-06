@@ -1,0 +1,29 @@
+{
+  "sdkVersion": 1,
+  "id": "community-fudan-notices",
+  "version": "1.0.0",
+  "schoolId": "fudan",
+  "name": "复旦大学本科生院公开通知（社区）",
+  "network": {
+    "origins": [
+      "https://jwc.fudan.edu.cn"
+    ]
+  },
+  "browser": false,
+  "accounts": [],
+  "capabilities": [
+    {
+      "id": "notice.list",
+      "schema": "elecon.notice.list",
+      "schemaVersion": "1.0"
+    }
+  ],
+  "cards": [
+    {
+      "id": "notices",
+      "type": "notice",
+      "title": "教学通知",
+      "defaultVariant": "regular"
+    }
+  ]
+}

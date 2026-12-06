@@ -1,0 +1,1347 @@
+{
+  "sdkVersion": 1,
+  "id": "school-xidian-undergraduate",
+  "version": "1.0.0",
+  "schoolId": "xidian_undergraduate",
+  "name": "西安电子科技大学（本科生）",
+  "network": {
+    "origins": [
+      "https://jwc.xidian.edu.cn",
+      "https://ids.xidian.edu.cn",
+      "https://ehall.xidian.edu.cn",
+      "http://ehall.xidian.edu.cn",
+      "https://v8scan.xidian.edu.cn",
+      "https://xxcapp.xidian.edu.cn",
+      "https://tyrzfw.chaoxing.com",
+      "https://mfindxidian.libsp.cn",
+      "https://ignypt.xidian.edu.cn",
+      "https://gxkt.juhaolian.cn",
+      "https://faculty.xidian.edu.cn",
+      "https://rs.xidian.edu.cn",
+      "https://atrust.xidian.edu.cn",
+      "https://elecon.xidian.one",
+      "https://elecon-teacher-reviews.nancunchild.workers.dev"
+    ]
+  },
+  "browser": true,
+  "capabilities": [
+    {
+      "id": "notice.detail",
+      "schema": "elecon.notice.detail",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": []
+      },
+      "dataAccess": []
+    },
+    {
+      "id": "notice.list",
+      "schema": "elecon.notice.list",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": []
+      },
+      "dataAccess": []
+    },
+    {
+      "id": "schedule.week",
+      "schema": "elecon.schedule.week",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "school",
+          "sessionId": "ids"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "grades.list",
+      "schema": "elecon.grades.list",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "school",
+          "sessionId": "ids"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "exam.list",
+      "schema": "elecon.exam.list",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "school",
+          "sessionId": "ids"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "classroom.buildings",
+      "schema": "elecon.classroom.buildings",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          }
+        ]
+      },
+      "dataAccess": []
+    },
+    {
+      "id": "classroom.available",
+      "schema": "elecon.classroom.available",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "school",
+          "sessionId": "ids"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "card.balance",
+      "schema": "elecon.card.balance",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "school",
+          "sessionId": "ids"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "card.transactions",
+      "schema": "elecon.card.transactions",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "school",
+          "sessionId": "ids"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "library.loans",
+      "schema": "elecon.library.loans",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "school",
+          "sessionId": "library"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "term.list",
+      "schema": "elecon.term.list",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "school",
+          "sessionId": "ids"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "calendar.academic",
+      "schema": "elecon.calendar.academic",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "school",
+          "sessionId": "ids"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "generic.section",
+      "schema": "elecon.generic.section",
+      "schemaVersion": "1.0",
+      "dataAccess": [
+        "ids-http-device"
+      ]
+    },
+    {
+      "id": "energy.meters",
+      "schema": "elecon.energy.meters",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "school",
+          "sessionId": "ids"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "energy.usage",
+      "schema": "elecon.energy.usage",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "school",
+          "sessionId": "ids"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "climate.devices",
+      "schema": "elecon.climate.devices",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          },
+          {
+            "namespace": "xidian.climate",
+            "key": "device"
+          }
+        ]
+      },
+      "dataAccess": [
+        "climate-binding"
+      ]
+    },
+    {
+      "id": "climate.status",
+      "schema": "elecon.climate.status",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          },
+          {
+            "namespace": "xidian.climate",
+            "key": "device"
+          }
+        ]
+      },
+      "dataAccess": [
+        "climate-binding"
+      ]
+    },
+    {
+      "id": "climate.command",
+      "schema": "elecon.climate.command",
+      "schemaVersion": "1.0",
+      "dataAccess": [
+        "climate-binding"
+      ]
+    },
+    {
+      "id": "card.qr",
+      "schema": "elecon.card.qr",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "school",
+          "sessionId": "ids"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "faculty.search",
+      "schema": "elecon.faculty.search",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": []
+      },
+      "dataAccess": []
+    },
+    {
+      "id": "forum.session",
+      "schema": "elecon.forum.session",
+      "schemaVersion": "1.0",
+      "directProbeOrigin": "https://rs.xidian.edu.cn",
+      "appTunnelAccountId": "apptunnel",
+      "dataAccess": []
+    },
+    {
+      "id": "account.session",
+      "schema": "elecon.account.session",
+      "schemaVersion": "1.0",
+      "dataAccess": [
+        "ids-http-device"
+      ]
+    },
+    {
+      "id": "query.controls",
+      "schema": "elecon.query.controls",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          }
+        ]
+      },
+      "dataAccess": []
+    },
+    {
+      "id": "directory.phones",
+      "schema": "elecon.directory.phones",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": []
+      },
+      "dataAccess": []
+    },
+    {
+      "id": "library.search",
+      "schema": "elecon.library.search",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": []
+      },
+      "dataAccess": []
+    },
+    {
+      "id": "profile.me",
+      "schema": "elecon.profile.me",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          }
+        ]
+      },
+      "dataAccess": []
+    },
+    {
+      "id": "classroom.prefetch",
+      "schema": "elecon.classroom.prefetch",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": []
+      },
+      "dataAccess": []
+    },
+    {
+      "id": "faculty.reviews",
+      "schema": "elecon.faculty.reviews",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": []
+      },
+      "dataAccess": []
+    },
+    {
+      "id": "faculty.review.submit",
+      "schema": "elecon.faculty.review.submit",
+      "schemaVersion": "1.0",
+      "requiredSessions": [
+        {
+          "accountId": "school",
+          "sessionId": "ids"
+        }
+      ],
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.auth",
+            "key": "ids"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "ehall"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "yjspt"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "card"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "library"
+          },
+          {
+            "namespace": "xidian.auth",
+            "key": "energy"
+          },
+          {
+            "namespace": "xidian.reviews",
+            "key": "identity"
+          },
+          {
+            "namespace": "xidian.reviews",
+            "key": "session"
+          }
+        ]
+      },
+      "dataAccess": []
+    }
+  ],
+  "home": [
+    {
+      "capability": "schedule.week",
+      "ttlSeconds": 900,
+      "preload": true
+    },
+    {
+      "capability": "calendar.academic",
+      "ttlSeconds": 3600,
+      "preload": true
+    },
+    {
+      "capability": "card.balance",
+      "ttlSeconds": 120,
+      "preload": true
+    },
+    {
+      "capability": "grades.list",
+      "ttlSeconds": 3600,
+      "preload": true
+    },
+    {
+      "capability": "exam.list",
+      "ttlSeconds": 1800,
+      "preload": true
+    },
+    {
+      "capability": "library.loans",
+      "ttlSeconds": 1800,
+      "preload": true
+    },
+    {
+      "capability": "card.transactions",
+      "ttlSeconds": 300,
+      "preload": false
+    },
+    {
+      "capability": "classroom.buildings",
+      "ttlSeconds": 86400,
+      "preload": false
+    },
+    {
+      "capability": "classroom.available",
+      "ttlSeconds": 86400,
+      "preload": false
+    },
+    {
+      "capability": "notice.detail",
+      "ttlSeconds": 86400,
+      "preload": false
+    },
+    {
+      "capability": "energy.meters",
+      "ttlSeconds": 300,
+      "preload": false
+    },
+    {
+      "capability": "energy.usage",
+      "ttlSeconds": 900,
+      "preload": false
+    },
+    {
+      "capability": "directory.phones",
+      "ttlSeconds": 86400,
+      "preload": true
+    },
+    {
+      "capability": "library.search",
+      "ttlSeconds": 3600,
+      "preload": false
+    },
+    {
+      "capability": "profile.me",
+      "ttlSeconds": 3600,
+      "preload": true
+    },
+    {
+      "capability": "faculty.search",
+      "ttlSeconds": 3600,
+      "preload": false
+    },
+    {
+      "capability": "climate.devices",
+      "ttlSeconds": 30,
+      "preload": false
+    },
+    {
+      "capability": "climate.status",
+      "ttlSeconds": 30,
+      "preload": false
+    },
+    {
+      "capability": "term.list",
+      "ttlSeconds": 86400,
+      "params": {
+        "includePast": true
+      },
+      "preload": false
+    },
+    {
+      "capability": "notice.list",
+      "ttlSeconds": 900,
+      "preload": true
+    }
+  ],
+  "accounts": [
+    {
+      "id": "school",
+      "name": "西电统一认证账号",
+      "instructions": "点击登录后直接向学校提交账号密码。需要网页验证时按页面提示操作，也可选择「使用学校网页登录」。",
+      "capabilities": [
+        "schedule.week",
+        "grades.list",
+        "exam.list",
+        "classroom.available",
+        "card.balance",
+        "card.transactions",
+        "library.loans",
+        "term.list",
+        "calendar.academic",
+        "generic.section",
+        "energy.meters",
+        "energy.usage",
+        "card.qr",
+        "account.session",
+        "faculty.review.submit"
+      ],
+      "login": {
+        "capability": "account.session",
+        "params": {
+          "account": "school",
+          "operation": "login"
+        }
+      },
+      "status": {
+        "capability": "account.session",
+        "params": {
+          "account": "school",
+          "operation": "status"
+        }
+      },
+      "authentication": {
+        "namespace": "xidian.primary",
+        "savedPassword": true,
+        "interactiveWeb": true,
+        "silentWeb": false
+      },
+      "sessions": [
+        {
+          "id": "ids",
+          "credentials": [
+            "xidian.auth/ids",
+            "xidian.auth/ehall",
+            "xidian.auth/yjspt",
+            "xidian.auth/card",
+            "xidian.auth/library",
+            "xidian.auth/energy"
+          ],
+          "verifyHandler": "verifyIds",
+          "acquisition": {
+            "id": "official-web",
+            "kind": "userInput",
+            "handler": "acquireIds"
+          }
+        },
+        {
+          "id": "library",
+          "credentials": [
+            "xidian.auth/ids",
+            "xidian.auth/library"
+          ],
+          "verifyHandler": "verifyLibrary",
+          "acquisition": {
+            "id": "ids-exchange",
+            "kind": "exchange",
+            "handler": "exchangeLibrary",
+            "requires": [
+              {
+                "accountId": "school",
+                "sessionId": "ids"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ruisi",
+      "name": "睿思论坛账号",
+      "instructions": "使用睿思独立注册的账号，与学校统一认证账号不同。连接校园网或校园 VPN 后即可登录。设备无法连接论坛时，可登录校园接入（APPTunnel）。",
+      "capabilities": [
+        "forum.session",
+        "account.session"
+      ],
+      "login": {
+        "capability": "account.session",
+        "params": {
+          "account": "ruisi",
+          "operation": "login"
+        }
+      },
+      "status": {
+        "capability": "account.session",
+        "params": {
+          "account": "ruisi",
+          "operation": "status"
+        }
+      },
+      "directProbeOrigin": "https://rs.xidian.edu.cn",
+      "appTunnelAccountId": "apptunnel"
+    },
+    {
+      "id": "apptunnel",
+      "name": "校园接入 · APPTunnel",
+      "instructions": "通过学校 aTrust 官方页面完成统一认证和二次验证。设备无法直达睿思时，可使用此连接访问论坛。",
+      "capabilities": [
+        "account.session"
+      ],
+      "status": {
+        "capability": "account.session",
+        "params": {
+          "account": "apptunnel",
+          "operation": "status"
+        }
+      },
+      "login": {
+        "capability": "account.session",
+        "params": {
+          "account": "apptunnel",
+          "operation": "login"
+        }
+      },
+      "appTunnel": {
+        "service": "hermes-atrust",
+        "gatewayUrl": "https://atrust.xidian.edu.cn",
+        "loginDomain": "",
+        "loginMode": "web",
+        "nodeCertificateSha256": "fd04e9a15e1f500fbbd19ad207daee7fd92f004cc05ed05814657258819e0320"
+      },
+      "sessions": [
+        {
+          "id": "route",
+          "credentials": [],
+          "verifyHandler": "verifyHermes",
+          "acquisition": {
+            "id": "official-web",
+            "kind": "userInput",
+            "handler": "acquireHermes"
+          }
+        }
+      ]
+    }
+  ],
+  "appTunnels": [
+    "hermes-atrust"
+  ],
+  "localization": {
+    "defaultLocale": "zh",
+    "messages": {
+      "zh": {
+        "query.title": "筛选条件",
+        "query.submit": "查询",
+        "query.term": "学期",
+        "query.date": "日期",
+        "query.room": "教室名称",
+        "query.timeRange": "学校当地时间段",
+        "classroom.availableReason": "教务系统未记录本节占用；不代表教室开放",
+        "classroom.occupiedReason": "教务系统记录本节占用",
+        "query.campus": "校区",
+        "query.building": "教学楼",
+        "query.campusSouth": "南校区",
+        "query.campusNorth": "北校区",
+        "query.liveDirectory": "选项来自学校实时目录",
+        "query.savedDirectory": "选择要查询的校区与教学楼",
+        "query.noCampuses": "学校未提供可选校区",
+        "query.noBuildings": "学校没有可选教学楼",
+        "query.sectionRange": "按与时间段相交的节次计算占用；不保证课间或实际开放",
+        "query.teachingSeats": "上课座位数至少",
+        "query.examSeats": "考试座位数至少",
+        "query.roomTypes": "教室类型",
+        "query.typesCoverage": "选项来自当前日期与楼栋的完整查询；不选择时保留未知类型教室",
+        "query.typesLogin": "登录后选择日期与教学楼以获取类型",
+        "query.typesSelectBuilding": "先选择日期与教学楼",
+        "query.typesMissing": "当前结果未提供教室类型",
+        "query.onlyAvailable": "仅保留查询节次全部空闲的教室",
+        "classroom.reasonCourse": "上课占用",
+        "classroom.reasonExam": "考试占用",
+        "classroom.reasonRescheduled": "调课占用",
+        "classroom.reasonBorrowed": "教室借用",
+        "classroom.reasonBlocked": "教室屏蔽",
+        "schedule.lunchBreak": "午间休息",
+        "schedule.dinnerBreak": "晚间休息",
+        "climate.bindTitle": "绑定宿舍空调",
+        "climate.bindHint": "仅绑定你有权控制的设备。扫描后请核对设备 IMEI。",
+        "climate.inputMethod": "绑定方式",
+        "climate.scan": "扫描设备二维码",
+        "climate.manual": "手动输入 IMEI",
+        "climate.deviceId": "设备 IMEI",
+        "climate.deviceLabel": "设备名称",
+        "climate.defaultLabel": "宿舍空调"
+      },
+      "en": {
+        "query.title": "Filters",
+        "query.submit": "Search",
+        "query.term": "Term",
+        "query.date": "Date",
+        "query.room": "Classroom name",
+        "query.timeRange": "Time range at the school",
+        "classroom.availableReason": "No scheduled use recorded for this period; room access is not confirmed",
+        "classroom.occupiedReason": "The academic system records this period as occupied",
+        "query.campus": "Campus",
+        "query.building": "Building",
+        "query.campusSouth": "South campus",
+        "query.campusNorth": "North campus",
+        "query.liveDirectory": "Options come from the live school directory",
+        "query.savedDirectory": "Choose the campus and building to query",
+        "query.noCampuses": "No campuses supplied by the school",
+        "query.noBuildings": "The school has no available buildings",
+        "query.sectionRange": "Checks class periods overlapping this range; breaks and room access are not confirmed",
+        "query.teachingSeats": "Minimum teaching seats",
+        "query.examSeats": "Minimum exam seats",
+        "query.roomTypes": "Classroom types",
+        "query.typesCoverage": "Types found in the complete result for this date and building; leave empty to include unknown types",
+        "query.typesLogin": "Sign in and select a date and building to load types",
+        "query.typesSelectBuilding": "Select a date and building first",
+        "query.typesMissing": "The current result supplies no classroom types",
+        "query.onlyAvailable": "Only rooms free in all queried class periods",
+        "classroom.reasonCourse": "Class session",
+        "classroom.reasonExam": "Exam",
+        "classroom.reasonRescheduled": "Rescheduled class",
+        "classroom.reasonBorrowed": "Room booking",
+        "classroom.reasonBlocked": "Room blocked",
+        "schedule.lunchBreak": "Lunch break",
+        "schedule.dinnerBreak": "Dinner break",
+        "climate.bindTitle": "Bind room air conditioner",
+        "climate.bindHint": "Bind only a device you may control. Check its IMEI after scanning.",
+        "climate.inputMethod": "Binding method",
+        "climate.scan": "Scan device QR code",
+        "climate.manual": "Enter IMEI manually",
+        "climate.deviceId": "Device IMEI",
+        "climate.deviceLabel": "Device name",
+        "climate.defaultLabel": "Room air conditioner"
+      },
+      "uz": {
+        "query.title": "Qidiruv shartlari",
+        "query.submit": "Qidirish",
+        "query.term": "Semestr",
+        "query.date": "Sana",
+        "query.room": "Auditoriya nomi",
+        "query.timeRange": "Universitetning mahalliy vaqtidagi oraliq",
+        "classroom.availableReason": "Bu davrda bandlik qayd etilmagan; xonaning ochiqligi tasdiqlanmagan",
+        "classroom.occupiedReason": "O‘quv tizimida bu davr band deb qayd etilgan",
+        "query.campus": "Kampus",
+        "query.building": "O‘quv binosi",
+        "query.campusSouth": "Janubiy kampus",
+        "query.campusNorth": "Shimoliy kampus",
+        "query.liveDirectory": "Variantlar universitetning joriy katalogidan olingan",
+        "query.savedDirectory": "So‘rov uchun kampus va binoni tanlang",
+        "query.noCampuses": "Universitet kampuslar ro‘yxatini bermagan",
+        "query.noBuildings": "The school has no available buildings",
+        "query.sectionRange": "Oraliqqa to‘g‘ri kelgan dars davrlari tekshiriladi; tanaffus va xonaga kirish tasdiqlanmaydi",
+        "query.teachingSeats": "Kamida o‘quv o‘rindiqlari",
+        "query.examSeats": "Kamida imtihon o‘rindiqlari",
+        "query.roomTypes": "Auditoriya turlari",
+        "query.typesCoverage": "Turlar sana va bino bo‘yicha to‘liq natijadan; bo‘sh qoldirilsa noma’lum turlar ham kiritiladi",
+        "query.typesLogin": "Turlar uchun tizimga kirib, sana va binoni tanlang",
+        "query.typesSelectBuilding": "Avval sana va binoni tanlang",
+        "query.typesMissing": "Joriy natijada auditoriya turlari yo‘q",
+        "query.onlyAvailable": "Faqat barcha tanlangan dars davrlarida bo‘sh xonalar",
+        "classroom.reasonCourse": "Dars",
+        "classroom.reasonExam": "Imtihon",
+        "classroom.reasonRescheduled": "Ko‘chirilgan dars",
+        "classroom.reasonBorrowed": "Xona band qilingan",
+        "classroom.reasonBlocked": "Xona yopilgan",
+        "schedule.lunchBreak": "Lunch break",
+        "schedule.dinnerBreak": "Dinner break"
+      },
+      "ru": {
+        "query.title": "Условия поиска",
+        "query.submit": "Найти",
+        "query.term": "Семестр",
+        "query.date": "Дата",
+        "query.room": "Название аудитории",
+        "query.timeRange": "Интервал по местному времени вуза",
+        "classroom.availableReason": "Занятость на этот период не зарегистрирована; доступ в аудиторию не подтверждён",
+        "classroom.occupiedReason": "Учебная система отмечает этот период как занятый",
+        "query.campus": "Кампус",
+        "query.building": "Учебный корпус",
+        "query.campusSouth": "Южный кампус",
+        "query.campusNorth": "Северный кампус",
+        "query.liveDirectory": "Варианты из текущего каталога вуза",
+        "query.savedDirectory": "Выберите кампус и учебный корпус",
+        "query.noCampuses": "Вуз не предоставил список кампусов",
+        "query.noBuildings": "The school has no available buildings",
+        "query.sectionRange": "Проверяются пересекающиеся занятия; перемены и доступ в аудиторию не подтверждены",
+        "query.teachingSeats": "Минимум учебных мест",
+        "query.examSeats": "Минимум экзаменационных мест",
+        "query.roomTypes": "Типы аудиторий",
+        "query.typesCoverage": "Типы из полного результата для даты и корпуса; без выбора включаются неизвестные типы",
+        "query.typesLogin": "Для загрузки типов войдите и выберите дату и корпус",
+        "query.typesSelectBuilding": "Сначала выберите дату и корпус",
+        "query.typesMissing": "В текущем результате типы аудиторий не указаны",
+        "query.onlyAvailable": "Только свободные во все выбранные занятия аудитории",
+        "classroom.reasonCourse": "Учебное занятие",
+        "classroom.reasonExam": "Экзамен",
+        "classroom.reasonRescheduled": "Перенесённое занятие",
+        "classroom.reasonBorrowed": "Бронирование аудитории",
+        "classroom.reasonBlocked": "Аудитория заблокирована",
+        "schedule.lunchBreak": "Lunch break",
+        "schedule.dinnerBreak": "Dinner break"
+      },
+      "fa": {
+        "query.title": "شرایط جستجو",
+        "query.submit": "جستجو",
+        "query.term": "نیم‌سال",
+        "query.date": "تاریخ",
+        "query.room": "نام کلاس",
+        "query.timeRange": "بازهٔ زمانی به وقت محلی دانشگاه",
+        "classroom.availableReason": "برای این بازه اشغالی ثبت نشده است؛ باز بودن کلاس تأیید نشده است",
+        "classroom.occupiedReason": "سامانهٔ آموزشی این بازه را اشغال‌شده ثبت کرده است",
+        "query.campus": "پردیس",
+        "query.building": "ساختمان آموزشی",
+        "query.campusSouth": "پردیس جنوبی",
+        "query.campusNorth": "پردیس شمالی",
+        "query.liveDirectory": "گزینه‌ها از فهرست فعلی دانشگاه هستند",
+        "query.savedDirectory": "پردیس و ساختمان موردنظر را انتخاب کنید",
+        "query.noCampuses": "دانشگاه فهرست پردیس‌ها را ارائه نکرده است",
+        "query.noBuildings": "The school has no available buildings",
+        "query.sectionRange": "جلسه‌های هم‌پوشان با بازه بررسی می‌شوند؛ زنگ تفریح و دسترسی به کلاس تأیید نشده‌اند",
+        "query.teachingSeats": "حداقل صندلی برای کلاس",
+        "query.examSeats": "حداقل صندلی برای امتحان",
+        "query.roomTypes": "انواع کلاس",
+        "query.typesCoverage": "انواع از نتیجهٔ کامل این تاریخ و ساختمان؛ بدون انتخاب، انواع نامشخص هم نمایش داده می‌شوند",
+        "query.typesLogin": "برای دریافت انواع، وارد شوید و تاریخ و ساختمان را انتخاب کنید",
+        "query.typesSelectBuilding": "ابتدا تاریخ و ساختمان را انتخاب کنید",
+        "query.typesMissing": "نتیجهٔ فعلی نوع کلاس را مشخص نکرده است",
+        "query.onlyAvailable": "فقط کلاس‌های خالی در همهٔ جلسه‌های انتخاب‌شده",
+        "classroom.reasonCourse": "کلاس درس",
+        "classroom.reasonExam": "امتحان",
+        "classroom.reasonRescheduled": "کلاس جابه‌جا‌شده",
+        "classroom.reasonBorrowed": "رزرو کلاس",
+        "classroom.reasonBlocked": "کلاس مسدود",
+        "schedule.lunchBreak": "Lunch break",
+        "schedule.dinnerBreak": "Dinner break"
+      }
+    }
+  },
+  "school": {
+    "id": "xidian",
+    "name": "西安电子科技大学",
+    "type": {
+      "id": "undergraduate",
+      "name": "本科生"
+    }
+  },
+  "cards": [
+    {
+      "id": "phone-directory",
+      "type": "directory",
+      "defaultVariant": "regular"
+    },
+    {
+      "id": "campus-card",
+      "type": "card",
+      "defaultVariant": "regular",
+      "pageId": "campus-card"
+    },
+    {
+      "id": "library",
+      "type": "library",
+      "defaultVariant": "regular",
+      "pageId": "library"
+    }
+  ],
+  "pages": [
+    {
+      "id": "campus-card",
+      "title": "一卡通",
+      "template": "card",
+      "tab": false
+    },
+    {
+      "id": "library",
+      "title": "图书馆",
+      "template": "library",
+      "tab": false
+    },
+    {
+      "id": "forum",
+      "title": "睿思",
+      "template": "forum",
+      "tab": false
+    }
+  ],
+  "scanner": true,
+  "datasets": [
+    {
+      "id": "ids-http-device",
+      "kind": "storage",
+      "version": 1,
+      "ttlSeconds": null,
+      "maxEntries": 1,
+      "maxBytes": 4096
+    },
+    {
+      "id": "climate-binding",
+      "kind": "storage",
+      "version": 1,
+      "ttlSeconds": null,
+      "maxEntries": 1,
+      "maxBytes": 4096
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "name": "@elecon/tools",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Source-package building/signing, domain contract generation and synthetic-data scanning.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "elecon-codegen": "src/codegen/index.ts",
+    "elecon-scan": "src/scanner/index.ts"
+  },
+  "scripts": {
+    "codegen": "tsx src/codegen/index.ts",
+    "scan": "tsx src/scanner/index.ts",
+    "smoke:scanner": "tsx src/scanner/scanner.smoke.ts",
+    "smoke:codegen": "tsx src/codegen/codegen.smoke.ts",
+    "smoke:all": "node ../scripts/run-smokes.mjs src",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "audit": "npm audit --omit=dev",
+    "scripts:check-sdk": "tsc -p ../contract/script-sdk/tsconfig.json",
+    "scripts:package": "tsx src/script/package.ts",
+    "scripts:xidian": "tsx src/script/xidian.ts",
+    "scripts:chaoxing": "tsx src/script/chaoxing.ts",
+    "scripts:sign": "node --import tsx src/script/sign.ts",
+    "smoke:script-sign": "node --import tsx src/script/sign.smoke.ts"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "core-js-pure": "3.49.0",
+    "esbuild": "^0.28.1",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}

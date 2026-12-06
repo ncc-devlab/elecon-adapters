@@ -1,15 +1,14 @@
-name: adapter-ci
+name: adapters-ci
 
-# 公开 adapters 仓的静态闸门。
-# 这里不签名：bundle/digest 复核、签名和 catalog 发布属于发布流程。
-
+# 静态闸门：SDK 类型、manifest/网络/能力策略、打包文件图与社区包回归。
+# 不签名、不持有发布密钥；签名产物在维护者本地或受保护的发版任务中生成。
 on:
   pull_request:
   push:
     branches: [main]
 
 jobs:
-  static-checks:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,9 +16,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+          cache: npm
 
-      - name: Install (vendored 校验器依赖)
+      - name: Install
         run: npm ci
 
-      - name: Public adapter checks（manifest / fixture / PII）
+      - name: Check
         run: npm run check

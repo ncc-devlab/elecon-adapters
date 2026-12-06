@@ -3,22 +3,25 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "elecon 社区 adapter 仓库。贡献者在此提交学校 adapter；CI 做静态校验、脱敏和凭证等价物检查。",
-  "scripts": {
-    "validate": "ELECON_ADAPTERS_ROOT=adapters tsx vendor/tools/src/validator/index.ts",
-    "scan": "tsx vendor/tools/src/scanner/index.ts --path=adapters",
-    "check": "npm run validate && npm run scan && npm run compile && npm run catalog:check",
-    "compile": "tsx vendor/tools/src/adapter-policy/check-adapters.ts",
-    "bundle": "node scripts/build-bundle.mjs",
-    "catalog": "node scripts/catalog.mjs --write",
-    "catalog:check": "node scripts/catalog.mjs --check"
+  "description": "elecon 学校源码包（elecon-script/1）创作仓；核心只消费构建产物，不再维护包源码。",
+  "engines": {
+    "node": ">=20"
   },
-  "dependencies": {
-    "@elecon/broker-primitives": "file:./vendor/packages/broker-primitives",
-    "ajv": "^8.17.1",
-    "ajv-formats": "^3.0.1"
+  "workspaces": [
+    "tools"
+  ],
+  "scripts": {
+    "check": "npm run check:sdk && npm run check:packages && npm test",
+    "check:sdk": "npm run scripts:check-sdk -w tools",
+    "check:packages": "tsx scripts/check-packages.ts",
+    "test": "node --test school-scripts/*/tests/*.test.mjs",
+    "test:xidian": "node --test school-scripts/xidian/tests/*.test.mjs",
+    "test:chaoxing": "node --test school-scripts/xidian-chaoxing/tests/*.test.mjs",
+    "package:xidian": "npm run scripts:xidian -w tools -- --out-dir school-scripts/xidian/dist",
+    "package:xidian-chaoxing": "npm run scripts:chaoxing -w tools -- --out-dir school-scripts/xidian-chaoxing/signed"
   },
   "devDependencies": {
+    "@types/node": "^22.0.0",
     "esbuild": "^0.28.1",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0"

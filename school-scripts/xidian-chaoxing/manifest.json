@@ -1,0 +1,433 @@
+{
+  "sdkVersion": 1,
+  "id": "enhancement-xidian-undergraduate-chaoxing",
+  "dependencies": [
+    {
+      "packageId": "school-xidian-undergraduate",
+      "publicKey": {
+        "algorithm": "ed25519",
+        "value": "XtZ+pvRG6UCSGPGwpHvHjtg4RKIJcMQ1z5zEsDkHmts="
+      },
+      "minVersion": "1.0.0",
+      "maxVersionExclusive": "2.0.0"
+    }
+  ],
+  "version": "1.0.0",
+  "schoolId": "xidian_undergraduate",
+  "name": "西电学习通增强（本科生）",
+  "network": {
+    "origins": [
+      "https://passport2.chaoxing.com",
+      "https://learn.chaoxing.com",
+      "https://mobilelearn.chaoxing.com",
+      "https://sso.chaoxing.com",
+      "https://i.chaoxing.com",
+      "https://learning.xidian.edu.cn",
+      "https://ids.xidian.edu.cn",
+      "https://a1-vip6.easemob.com",
+      "https://useryd.chaoxing.com",
+      "https://notice.chaoxing.com",
+      "https://photo.chaoxing.com",
+      "https://p.ananas.chaoxing.com",
+      "https://p.cldisk.com",
+      "https://kb.chaoxing.com",
+      "https://captcha.chaoxing.com",
+      "https://captcha-b.chaoxing.com",
+      "https://mobilelearn-static.chaoxing.com",
+      "https://api.map.baidu.com",
+      "https://apimaponline0.bdimg.com",
+      "https://apimaponline1.bdimg.com",
+      "https://apimaponline2.bdimg.com",
+      "https://apimaponline3.bdimg.com"
+    ]
+  },
+  "browser": true,
+  "scanner": true,
+  "websocketOrigins": [
+    "wss://im-api-wechat-vip6.easemob.com"
+  ],
+  "capabilities": [
+    {
+      "id": "query.prefetch",
+      "schema": "elecon.query.prefetch",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": []
+      },
+      "dataAccess": []
+    },
+    {
+      "id": "messages.session",
+      "schema": "elecon.messages.session",
+      "schemaVersion": "1.0",
+      "requiredSessions": [
+        {
+          "accountId": "chaoxing",
+          "sessionId": "web"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "messages.list",
+      "schema": "elecon.messages.list",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.services",
+            "key": "chaoxing"
+          },
+          {
+            "namespace": "xidian.services",
+            "key": "chaoxing-im"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "chaoxing",
+          "sessionId": "im"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "messages.conversations",
+      "schema": "elecon.messages.conversations",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.services",
+            "key": "chaoxing"
+          },
+          {
+            "namespace": "xidian.services",
+            "key": "chaoxing-im"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "chaoxing",
+          "sessionId": "im"
+        }
+      ],
+      "dataAccess": [
+        "chat-enrichment"
+      ]
+    },
+    {
+      "id": "messages.history",
+      "schema": "elecon.messages.history",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.services",
+            "key": "chaoxing"
+          },
+          {
+            "namespace": "xidian.services",
+            "key": "chaoxing-im"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "chaoxing",
+          "sessionId": "im"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "messages.open",
+      "schema": "elecon.messages.open",
+      "schemaVersion": "1.0",
+      "requiredSessions": [
+        {
+          "accountId": "chaoxing",
+          "sessionId": "web"
+        }
+      ],
+      "dataAccess": [
+        "location-preview"
+      ]
+    },
+    {
+      "id": "messages.image",
+      "schema": "elecon.messages.image",
+      "schemaVersion": "1.0",
+      "requiredSessions": [
+        {
+          "accountId": "chaoxing",
+          "sessionId": "im"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "messages.send",
+      "schema": "elecon.messages.send",
+      "schemaVersion": "1.0",
+      "requiredSessions": [
+        {
+          "accountId": "chaoxing",
+          "sessionId": "im"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "attendance.checkin",
+      "schema": "elecon.attendance.checkin",
+      "schemaVersion": "1.0",
+      "requiredSessions": [
+        {
+          "accountId": "chaoxing",
+          "sessionId": "web"
+        }
+      ],
+      "dataAccess": [
+        "checkin-preferences"
+      ]
+    },
+    {
+      "id": "notice.list",
+      "schema": "elecon.notice.list",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.services",
+            "key": "chaoxing"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "chaoxing",
+          "sessionId": "web"
+        }
+      ],
+      "dataAccess": []
+    },
+    {
+      "id": "account.session",
+      "schema": "elecon.account.session",
+      "schemaVersion": "1.0",
+      "dataAccess": []
+    },
+    {
+      "id": "messages.enrich",
+      "schema": "elecon.messages.enrich",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.services",
+            "key": "chaoxing"
+          },
+          {
+            "namespace": "xidian.services",
+            "key": "chaoxing-im"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "chaoxing",
+          "sessionId": "im"
+        }
+      ],
+      "dataAccess": [
+        "chat-enrichment"
+      ]
+    },
+    {
+      "id": "schedule.week",
+      "schema": "elecon.schedule.week",
+      "schemaVersion": "1.0",
+      "concurrency": {
+        "credentials": [
+          {
+            "namespace": "xidian.services",
+            "key": "chaoxing"
+          }
+        ]
+      },
+      "requiredSessions": [
+        {
+          "accountId": "chaoxing",
+          "sessionId": "web"
+        }
+      ],
+      "dataAccess": []
+    }
+  ],
+  "accounts": [
+    {
+      "id": "chaoxing",
+      "name": "学习通账号",
+      "instructions": "使用已连接的西电统一认证账号换取学习通会话；缺少统一认证会话时会打开对应根账号入口。学习通知、消息、签到与学在西电课表验证学习通业务身份，独立保存服务票据。",
+      "capabilities": [
+        "messages.session",
+        "messages.list",
+        "messages.conversations",
+        "messages.history",
+        "messages.send",
+        "attendance.checkin",
+        "notice.list",
+        "account.session",
+        "messages.enrich",
+        "schedule.week",
+        "messages.open",
+        "messages.image"
+      ],
+      "login": {
+        "capability": "account.session",
+        "params": {
+          "account": "chaoxing",
+          "operation": "login"
+        }
+      },
+      "status": {
+        "capability": "account.session",
+        "params": {
+          "account": "chaoxing",
+          "operation": "status"
+        }
+      },
+      "sessions": [
+        {
+          "id": "web",
+          "credentials": [
+            "xidian.auth/ids",
+            "xidian.services/chaoxing"
+          ],
+          "verifyHandler": "verifyChaoxing",
+          "acquisition": {
+            "id": "ids-exchange",
+            "kind": "exchange",
+            "handler": "exchangeChaoxing",
+            "requires": [
+              {
+                "packageId": "school-xidian-undergraduate",
+                "accountId": "school",
+                "sessionId": "ids"
+              }
+            ]
+          }
+        },
+        {
+          "id": "im",
+          "credentials": [
+            "xidian.services/chaoxing",
+            "xidian.services/chaoxing-im"
+          ],
+          "verifyHandler": "verifyIm",
+          "acquisition": {
+            "id": "web-token",
+            "kind": "exchange",
+            "handler": "exchangeIm",
+            "requires": [
+              {
+                "accountId": "chaoxing",
+                "sessionId": "web"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "id": "learning-notices",
+      "type": "notice",
+      "title": "学习通知",
+      "defaultVariant": "regular"
+    },
+    {
+      "id": "xyt-schedule",
+      "type": "schedule",
+      "title": "学在西电课表（试用）",
+      "defaultVariant": "regular",
+      "pageId": "xyt-schedule"
+    }
+  ],
+  "home": [
+    {
+      "capability": "notice.list",
+      "ttlSeconds": 300,
+      "preload": true
+    },
+    {
+      "capability": "schedule.week",
+      "ttlSeconds": 300,
+      "preload": false
+    }
+  ],
+  "pages": [
+    {
+      "id": "xyt-schedule",
+      "title": "学在西电课表（试用）",
+      "template": "schedule",
+      "tab": false
+    },
+    {
+      "id": "messages",
+      "title": "消息",
+      "template": "messages",
+      "tab": true
+    }
+  ],
+  "datasets": [
+    {
+      "id": "chat-enrichment",
+      "kind": "cache",
+      "version": 1,
+      "ttlSeconds": 300,
+      "maxEntries": 128,
+      "maxBytes": 1048576
+    },
+    {
+      "id": "location-preview",
+      "kind": "storage",
+      "version": 1,
+      "ttlSeconds": null,
+      "maxEntries": 16,
+      "maxBytes": 8192
+    },
+    {
+      "id": "checkin-preferences",
+      "kind": "storage",
+      "version": 1,
+      "ttlSeconds": null,
+      "maxEntries": 8,
+      "maxBytes": 16384
+    }
+  ],
+  "checkinPage": "assets/checkin.html",
+  "settings": {
+    "fields": [
+      {
+        "id": "checkinDeviceCode",
+        "dataset": "checkin-preferences",
+        "key": "checkinDeviceCode",
+        "kind": "text",
+        "label": {
+          "zh": "签到设备码",
+          "en": "Attendance device code"
+        },
+        "description": {
+          "zh": "供本人核对的学习通应用标识，与签到页共享。需要设备绑定的活动请使用学校应用。",
+          "en": "Your Chaoxing app identifier for reference, shared with the attendance page. Complete device-bound activities in the school app."
+        },
+        "maxBytes": 1024
+      }
+    ]
+  }
+}

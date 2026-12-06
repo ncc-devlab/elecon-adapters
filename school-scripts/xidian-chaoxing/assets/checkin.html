@@ -1,0 +1,276 @@
+<!doctype html>
+<!-- Copyright 2026 elecon contributors. SPDX-License-Identifier: MPL-2.0 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>学习通签到</title>
+  <style>
+    :root {
+      color-scheme:light dark;
+      font:100%/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Noto Sans CJK SC",sans-serif;
+      font-variant-numeric:tabular-nums;
+      --canvas:#F7F7F5;
+      --card:#FFFFFF;
+      --field:#EFECE6;
+      --ink:#18181B;
+      --muted:#4B505A;
+      --line:rgba(24,24,27,.08);
+      --control-line:rgba(24,24,27,.14);
+      --primary:#18181B;
+      --on-primary:#FFFFFF;
+      --secondary-bg:#F7F7F5
+    }
+    @media (prefers-color-scheme:dark) {
+      :root {
+        --canvas:#121316;
+        --card:#1A1C20;
+        --field:#23262C;
+        --ink:#F3F4F6;
+        --muted:#A8B0BC;
+        --line:rgba(243,244,246,.08);
+        --control-line:rgba(243,244,246,.14);
+        --primary:#F3F4F6;
+        --on-primary:#18181B;
+        --secondary-bg:#23262C
+      }
+    }
+    * { box-sizing:border-box }
+    body { margin:0; background:var(--canvas); color:var(--ink); -webkit-font-smoothing:antialiased }
+    main { max-width:36rem; padding:1rem clamp(1rem,5vw,1.5rem) 2.5rem; margin:auto }
+    .card,section,details {
+      background:var(--card);
+      border:.5px solid var(--line);
+      border-radius:1.25rem;
+      padding:1rem 1.1rem;
+      margin-bottom:.75rem
+    }
+    label,summary { display:block; font-size:.9rem; font-weight:600; letter-spacing:-.01em }
+    label { margin:.75rem 0 .35rem }
+    .card > label:first-child,section > label:first-child { margin-top:0 }
+    summary { list-style:none; display:flex; align-items:center; justify-content:space-between; min-height:28px }
+    summary::-webkit-details-marker { display:none }
+    summary::after { content:"+"; color:var(--muted); font-weight:500; font-size:1.1rem; line-height:1 }
+    details[open] > summary { margin-bottom:.25rem }
+    details[open] > summary::after { content:"−" }
+    select,input,button {
+      font:inherit;
+      color:inherit;
+      border:1px solid var(--control-line);
+      border-radius:.75rem;
+      padding:.6rem .8rem;
+      min-height:46px;
+      max-width:100%;
+      background:var(--field);
+      transition:border-color .15s ease,opacity .15s ease
+    }
+    select,input { width:100% }
+    input::placeholder { color:var(--muted); opacity:.78 }
+    select:focus-visible,input:focus-visible,button:focus-visible,summary:focus-visible {
+      outline:2px solid var(--ink);
+      outline-offset:2px
+    }
+    button { background:var(--secondary-bg); font-weight:550; padding:.55rem .95rem }
+    button,summary { cursor:pointer }
+    button:disabled,select:disabled,input:disabled { opacity:.45; cursor:not-allowed }
+    .row { display:flex; gap:.5rem; flex-wrap:wrap; margin:.75rem 0 0 }
+    .start {
+      width:100%;
+      min-height:50px;
+      background:var(--primary);
+      border-color:var(--primary);
+      color:var(--on-primary);
+      font-weight:650;
+      margin-top:.25rem
+    }
+    small { display:block; margin:.4rem 0 0; font-size:.8125rem; line-height:1.45; color:var(--muted) }
+    output {
+      display:block;
+      margin-top:.65rem;
+      padding:.6rem .8rem;
+      border-radius:.75rem;
+      background:var(--field);
+      border:.5px solid var(--line);
+      font-size:.875rem
+    }
+    output:empty { display:none }
+  </style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <label for="kind" data-copy="activity">活动</label>
+    <select id="kind">
+      <option value="auto" data-copy="auto">按现场二维码识别</option>
+      <option value="checkin" data-copy="checkin">仅签到</option>
+      <option value="checkout" data-copy="checkout">仅签退</option>
+    </select>
+  </div>
+  <section>
+    <label for="place" data-copy="place">本次地点（可选）</label>
+    <input id="place" type="text" maxlength="100" autocomplete="off" placeholder="楼栋、教室或场地名称">
+    <small data-copy="placeHelp">普通扫码签到可附上地点名称。需要实测位置时，请在学校应用中完成定位。</small>
+    <label for="saved" data-copy="saved">常用地点</label>
+    <select id="saved"><option value="" data-copy="choose">选择已保存的地点</option></select>
+    <div class="row">
+      <button id="remember" disabled data-copy="remember">保存地点</button>
+      <button id="forget" disabled data-copy="forget">移除所选地点</button>
+      <button id="loadPlaces" data-copy="reload" hidden>重新读取</button>
+    </div>
+    <output id="placeStatus" aria-live="polite"></output>
+  </section>
+  <details>
+    <summary data-copy="settings">签到设备码</summary>
+    <label for="code" data-copy="reference">我的设备码（可选）</label>
+    <input id="code" type="password" maxlength="1024" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <small data-copy="codeHelp">供本人核对，与「脚本设置」同步。需要设备绑定的活动请使用学校应用。</small>
+    <div class="row">
+      <button id="saveCode" disabled data-copy="save">保存</button>
+      <button id="loadCode" data-copy="reload" hidden>重新读取</button>
+    </div>
+    <output id="codeStatus" aria-live="polite"></output>
+  </details>
+  <button class="start" id="start" data-copy="scan">扫码开始</button>
+  <output id="result" role="status"></output>
+</main>
+<script>
+  "use strict";
+  const en = /^en\b/i.test(navigator.language);
+  const english = {
+    title:"Chaoxing attendance", activity:"Activity", auto:"Detect from the on-site QR code",
+    checkin:"Check in only", checkout:"Check out only", place:"Place for this activity (optional)",
+    placeholder:"Building, room or venue", placeHelp:"A room name can accompany a regular QR check-in. Use the school app for activities requiring measured location.",
+    saved:"Saved places", choose:"Select a saved place", remember:"Save place", forget:"Remove selected place", reload:"Reload",
+    settings:"Attendance device code", reference:"My device code (optional)",
+    codeHelp:"For your own reference. This value is shared with Script settings. Use the school app for device-bound activities.",
+    scan:"Scan to start", save:"Save"
+  };
+  const el = id => document.getElementById(id);
+  const words = (zh, englishText) => en ? englishText : zh;
+  if (en) {
+    document.documentElement.lang = "en";
+    document.title = english.title;
+    for (const node of document.querySelectorAll("[data-copy]")) node.textContent = english[node.dataset.copy];
+    el("place").placeholder = english.placeholder;
+  }
+  const bridge = window.eleconPage;
+  const storage = bridge.storage;
+  const dataset = "checkin-preferences";
+  const placeKey = "savedPlaces";
+  const codeKey = "checkinDeviceCode";
+  const places = {revision:null, values:[], busy:true};
+  const code = {revision:null, busy:true};
+  let running = false;
+  const message = (id, zh, englishText) => { el(id).textContent = words(zh, englishText); };
+  const validLabel = value => typeof value === "string" && value.trim().length > 0 &&
+    value.length <= 100 && !/\p{Cc}/u.test(value);
+  function controls() {
+    el("remember").disabled = places.busy || !validLabel(el("place").value);
+    el("forget").disabled = places.busy || !el("saved").value;
+    el("saved").disabled = places.busy || !places.values.length;
+    el("saveCode").disabled = code.busy;
+    el("code").disabled = code.busy;
+    el("start").disabled = running;
+  }
+  async function readPlaces() {
+    const entry = await storage.entry(dataset, placeKey);
+    if (entry.value !== null && (!Array.isArray(entry.value) || entry.value.length > 16 ||
+        !entry.value.every(validLabel))) throw new Error("invalid_record");
+    places.values = entry.value ?? [];
+    places.revision = entry.revision;
+    const list = el("saved");
+    while (list.options.length > 1) list.remove(1);
+    for (const name of places.values) list.add(new Option(name, name));
+    list.value = places.values.includes(el("place").value) ? el("place").value : "";
+  }
+  async function readCode() {
+    const entry = await storage.entry(dataset, codeKey);
+    if (entry.value !== null && typeof entry.value !== "string") throw new Error("invalid_record");
+    el("code").value = entry.value ?? "";
+    code.revision = entry.revision;
+  }
+  // An unsuccessful CAS leaves the draft intact; reloading is always explicit.
+  async function edit(state, status, reload, operation, success) {
+    state.busy = true;
+    el(reload).hidden = true;
+    controls();
+    try {
+      await operation();
+      el(status).textContent = success;
+      state.busy = false;
+    } catch (error) {
+      if (error.message === "storage_conflict")
+        message(status, "内容已在别处修改。请重新读取后再编辑。", "Changed elsewhere. Reload before editing again.");
+      else message(status, "未能确认保存的值，请重新读取。", "Could not confirm the saved value. Reload to check.");
+      el(reload).hidden = false;
+    } finally { controls(); }
+  }
+  function loadPlaces() { return edit(places, "placeStatus", "loadPlaces", readPlaces, ""); }
+  function loadCode() { return edit(code, "codeStatus", "loadCode", readCode, ""); }
+  async function updatePlaces(remove) {
+    const name = el("place").value.trim();
+    const selected = el("saved").value;
+    const next = places.values.filter(value => value !== (remove ? selected : name));
+    if (!remove) next.push(name);
+    if (next.length > 16) {
+      message("placeStatus", "最多保存 16 个地点，请先移除一个。", "Remove a place first. You can save up to 16.");
+      return;
+    }
+    await edit(places, "placeStatus", "loadPlaces", async () => {
+      if (next.length) await storage.write(dataset, placeKey, places.revision, next);
+      else await storage.remove(dataset, placeKey, places.revision);
+      await readPlaces();
+    }, remove ? words("已移除。","Place removed.") : words("地点已保存。","Place saved."));
+  }
+  el("loadPlaces").onclick = loadPlaces;
+  el("loadCode").onclick = loadCode;
+  el("place").oninput = () => {
+    el("saved").value = places.values.includes(el("place").value) ? el("place").value : "";
+    controls();
+  };
+  el("saved").onchange = () => { el("place").value = el("saved").value; controls(); };
+  el("remember").onclick = () => updatePlaces(false);
+  el("forget").onclick = () => updatePlaces(true);
+  el("saveCode").onclick = () => {
+    const value = el("code").value;
+    if (new TextEncoder().encode(value).length > 1024) {
+      message("codeStatus", "设备码最多 1024 字节。", "Enter at most 1024 bytes.");
+      return;
+    }
+    return edit(code, "codeStatus", "loadCode", async () => {
+      if (value) await storage.write(dataset, codeKey, code.revision, value);
+      else await storage.remove(dataset, codeKey, code.revision);
+      await readCode();
+    }, words("设备码已保存。","Device code saved."));
+  };
+  const statuses = {
+    confirmed:["考勤记录已确认。","Attendance confirmed."], already:["已有考勤记录。","Attendance already recorded."],
+    ended:["活动已结束。","Activity ended."], unsupported:["请在学校应用中完成此活动。","Complete this activity in the school app."],
+    cancelled:["已取消。","Cancelled."], rejected:["未完成考勤。","Attendance was not completed."],
+    unknown:["提交结果待确认，请在学校应用中查看考勤记录。","Result uncertain. Check your attendance record in the school app."]
+  };
+  const reasons = {
+    location_required:["活动需要核验实际位置，请使用学校应用。","Use the school app to verify your actual location."],
+    activity_unsupported:["二维码与所选活动类型不符，或活动暂不支持。","The QR code does not match the selected or supported activity type."],
+    qr_expired:["二维码已过期。","The QR code has expired."]
+  };
+  el("start").onclick = async () => {
+    if (running) return;
+    running = true;
+    controls();
+    message("result", "正在处理…", "Working…");
+    try {
+      const result = await bridge.checkin(JSON.stringify({kind:el("kind").value, placeLabel:el("place").value.trim()}));
+      const text = reasons[result.reason] ?? statuses[result.status] ?? statuses.unknown;
+      el("result").textContent = words(...text);
+    } catch {
+      message("result", "未能取得结果，请先查看学校考勤记录。", "No result available. Check the school's attendance record.");
+    } finally { running = false; controls(); }
+  };
+  controls();
+  loadPlaces();
+  loadCode();
+</script>
+</body>
+</html>
