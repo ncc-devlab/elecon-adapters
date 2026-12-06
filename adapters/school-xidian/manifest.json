@@ -1,7 +1,7 @@
 {
   "manifestVersion": "1.0",
   "adapterId": "school-xidian",
-  "adapterVersion": "0.5.0",
+  "adapterVersion": "0.5.5",
   "schoolId": "xidian",
   "displayName": "西安电子科技大学",
   "trustTier": "official",
@@ -19,12 +19,14 @@
     "navigationAllow": [
       "https://ids.xidian.edu.cn/*",
       "https://ehall.xidian.edu.cn/*",
-      "https://v8scan.xidian.edu.cn/*"
+      "https://v8scan.xidian.edu.cn/*",
+      "https://xxcapp.xidian.edu.cn/*"
     ],
     "success": {
       "whenUrlMatches": [
         "https://ehall.xidian.edu.cn/new/index.html*",
-        "https://v8scan.xidian.edu.cn/myaccount/openMyAccount*"
+        "https://v8scan.xidian.edu.cn/myaccount/openMyAccount*",
+        "https://v8scan.xidian.edu.cn/home/openHomePage*"
       ]
     },
     "ssoMint": {
@@ -35,10 +37,11 @@
           "success": ["https://ehall.xidian.edu.cn/new/index.html*"]
         },
         "card-session": {
-          "service": "https://v8scan.xidian.edu.cn/home/openXDOAuth2Page",
+          "service": "https://xxcapp.xidian.edu.cn/a_xidian/api/cas-login/index?redirect=https%3A%2F%2Fxxcapp.xidian.edu.cn%2F%2Fuc%2Fapi%2Foauth%2Findex%3Fredirect%3Dhttps%253A%252F%252Fv8scan.xidian.edu.cn%252Fhome%252FopenHomePage%26appid%3D200200923164459783%26state%3DSTATE&from=wap",
           "success": [
             "https://v8scan.xidian.edu.cn/myaccount/*",
-            "https://v8scan.xidian.edu.cn/myaccount/openMyAccount*"
+            "https://v8scan.xidian.edu.cn/myaccount/openMyAccount*",
+            "https://v8scan.xidian.edu.cn/home/openHomePage*"
           ]
         }
       }
@@ -46,7 +49,7 @@
   },
   "credentials": {
     "ids-cas": {
-      "scope": ["https://ids.xidian.edu.cn/*"],
+      "scope": ["https://ids.xidian.edu.cn/authserver/*"],
       "type": "cookie",
       "role": "sso-master"
     },

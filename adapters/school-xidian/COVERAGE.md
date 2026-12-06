@@ -37,7 +37,7 @@
 | 能力 | 倍数 | 主成本在 |
 |---|---|---|
 | `library.loans` | ~2–3× | 新域 mint + 真机校准 |
-| `card.*` | ~3–5× | openid 凭证模型 + 余额 HTML |
+| `card.*` | ~3–5× | card-session 凭证模型 + 余额 HTML |
 | `energy.usage` | ~5–10× | 校园网 + 每请求签名 |
 
 ---
@@ -50,8 +50,8 @@
 
 | 接口 | 形态 | 稳定度 |
 |---|---|---|
-| `GET /myaccount/openMyAccount?openid=` | HTML | 低（正则捞金额） |
-| `POST /selftrade/queryCardSelfTradeList?openid=` | JSON `resultData.rows` | 中高 |
+| `GET /myaccount/openMyAccount` | HTML | 低（正则捞金额） |
+| `POST /selftrade/queryCardSelfTradeList` | JSON `resultData.rows` | 中高 |
 
 ### 1.1 期望 emits 字段映射
 
@@ -90,12 +90,26 @@
 
 ```text
 network.allow += https://v8scan.xidian.edu.cn/*
-credentials.card-session = { scope: ["https://v8scan.xidian.edu.cn/*"], type: query, queryParam: openid }
+credentials.card-session = { scope: ["https://v8scan.xidian.edu.cn/*"], type: cookie }
 ```
 
 ### 1.4 人工审阅清单（card）
 
-- [x] **openid 建模**：ADR-020 query credential；adapter **永不见** openid 明文（红线 #1）
+- [x] **mint service 必须是 CAS 已注册应用**：`v8scan/home/openXDOAuth2Page` 不是 CAS service，
+      它只是 v8scan 自己发起 OAuth2 的入口。拿它当 `ssoMint.service` 时 CAS 恒返回
+      **200「应用未注册 —— 不允许使用认证服务来认证您访问的目标应用」**（2026-09-13 实测：
+      该响应与一个完全瞎编的 service 逐字节相同），与母票新旧无关。
+      真正注册的是 `xxcapp/a_xidian/api/cas-login/index`；其 `redirect` 链回 v8scan。
+      **注意**：该 URL 内嵌 `appid` / `state`，站点换 appid 即失效——属可热替换的 adapter 数据。
+- [x] **会话建模 = `openid` query 凭证**（ADR-020 §2.3）。2026-09-13 曾据「收割那一刻成功 URL 的
+      query 参数名只有 `[code, state]`」误改成 cookie 型 —— **错误**：`code` 是一次性授权码，
+      openid 出现在**更靠后**的跳转上。证据：未认证的 `/home/openHomePage` 页面模板本身就带
+      `/home/openHomePage?openid=<32 位十六进制>` 链接与 `var openid = $(...).val()`，
+      即 v8scan 的会话令牌就是 URL 上的 `openid`；cookie 型 card-session 实测打不开 `/myaccount/*`
+      （恒 302 → `/errorPage`）。
+      收割要点：成功页会**连续跳多次**，必须跟到最后一跳才拿得到 openid——旧收敛判据
+      （相邻两次采样相同）在第一跳 `?code=` 就收敛，故恒收不到。
+      adapter **永不见** 凭证明文（红线 #1）
 - [x] query harvest/inject 与 fake transport smoke 已落地
 - [ ] mint `service` / `success` URL 与 `navigationAllow` 是否覆盖整条 OAuth 链
 - [ ] 余额 HTML 选择器稳定性；失败语义（`errorStatus` vs 抛错）
@@ -290,7 +304,7 @@ ADR-029；`climate.devices/status/command`、用户确认、禁重试和结果�
 
 | 序 | 工作 | 主导 | 阻塞 |
 |---|---|---|---|
-| 0 | card `openid` / `card-session` 专项裁定 | **人工** | 红线 #1 |
+| 0 | card `card-session`（cookie 型）专项裁定 | **人工** | 红线 #1 |
 | 1 | `classroom.available` params / 语义 ADR | contract | 红线 #6 |
 | 2 | `classroom.available` fetch + fixture + smoke | adapter | 步骤 1 |
 | 3 | `card.transactions` + `card.balance` 开发态 + fake smoke | 核心 + adapter | 已完成；待真机字段校准/签名发布 |

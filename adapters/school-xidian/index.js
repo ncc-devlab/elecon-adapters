@@ -399,8 +399,8 @@ function parseNoticeHtml(html) {
       if (!a) continue;
       const href = getAttributeValue(a, "href") || "";
       const item = {
-        id: (href.match(/\/?(\d+)\.htm$/) || [null, href])[1],
-        title: getText(a).trim(),
+        id: noticeId(href),
+        title: noticeTitle(a),
         url: makeUrlAbsolute(href, ORIGIN),
         category: "academic",
         source: "教务处",
@@ -413,6 +413,50 @@ function parseNoticeHtml(html) {
   } catch (e) {
     throw new Error(`notice parse failed: ${e.message || e}`);
   }
+}
+
+/**
+ * 条目标题。
+ *
+ * 站点现行版式把日期块放在 `<a>` **内部**：
+ *   `<a title="完整标题"><div class="time"><p>11</p><span>2026.09</span></div><p>截断标题…</p></a>`
+ * 所以 `getText(a)` 会把日期拍进标题（真机实测得到 `112026.09关于…`）。
+ *
+ * 取值优先级：
+ *  1. `title` 属性——站点在此放**未截断**的完整标题（内层 `<p>` 是带省略号的截断版）；
+ *  2. `<a>` 内**不在** `div.time` 里的 `<p>`（旧版式无 title 属性时的落点）；
+ *  3. 整个 `<a>` 文本去掉日期块文本（最后兜底，覆盖两种版式之外的漂移）。
+ */
+function noticeTitle(a) {
+  const attr = (getAttributeValue(a, "title") || "").trim();
+  if (attr) return attr;
+
+  const timeBlocks = selectAll("div.time", a);
+  const timeText = timeBlocks.map((el) => getText(el)).join("");
+  for (const p of selectAll("p", a)) {
+    if (timeBlocks.some((t) => selectAll("p", t).includes(p))) continue;
+    const text = getText(p).trim();
+    if (text) return text;
+  }
+
+  let text = getText(a);
+  if (timeText) text = text.split(timeText).join("");
+  return text.trim();
+}
+
+/**
+ * 条目 id：取 URL 里的新闻编号。
+ *
+ * 两种版式共存：`info/1012/23283.htm` 与
+ * `2j-ce-nry.jsp?urltype=news.NewsContentUrl&wbtreeid=1012&wbnewsid=23333`。
+ * 旧实现只认前者，后者会把**整条 href**（含 query）当 id——既不稳定也会随站点参数漂移。
+ */
+function noticeId(href) {
+  const byQuery = href.match(/[?&]wbnewsid=(\d+)/);
+  if (byQuery) return byQuery[1];
+  const byPath = href.match(/\/?(\d+)\.htm$/);
+  if (byPath) return byPath[1];
+  return href;
 }
 
 function extractDateStr(li) {

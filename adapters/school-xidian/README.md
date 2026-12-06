@@ -4,7 +4,7 @@
 
 - **公开数据**：教务处 `notice.list`（**declarative**，emits `elecon.notice.list@1.1`）。
 - **登录数据（imperative）**：IDS 登录后的 E-Hall `schedule.week`、本科 `grades.list`、`exam.list`、`classroom.buildings` / `classroom.available`（ADR-019）。
-- **一卡通（imperative，开发态）**：`card.balance` / `card.transactions` 使用核心托管的 `openid` query credential；真实页面字段仍待人工校准。
+- **一卡通（imperative，开发态）**：`card.balance` / `card.transactions` 使用核心托管的 `card-session` query credential（v8scan 的 `openid`，ADR-020 §2.3）；真实页面字段仍待人工校准。
 - **成绩边界**：研究生成绩平台跨域 SSO 暂不接入。
 - **登录边界**：核心 WebView 托管 IDS 登录；adapter 只声明 `ehall-session` cookie scope，不接触用户名、密码或 cookie 值。
 - **域名白名单**：教务处、IDS、E-Hall、一卡通 v8scan（见 `manifest.json` `network.allow`）。
