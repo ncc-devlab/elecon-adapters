@@ -52,4 +52,9 @@ npm run scripts:package -w tools -- \
 
 ## 4. 核心镜像
 
-`contract/` 与 `tools/` 来自核心仓的固定快照，不接受直接修改。需要升级时由维护者整体同步，并在同一提交中更新 README/测试基线。
+`contract/`、`tools/`、`school-scripts/_template/`、`school-scripts/test-support/` 与测试用 `client/assets/stdlib/html.bundle.js` 来自核心仓的固定快照，不接受直接修改。
+
+- 同步必须指定核心提交，且只读取该提交：`npm run sync:sdk -- --core ~/projects/elecon --commit <sha>`
+- 同步结果与来源记录在 `SDK_REVISION.json`
+- CI 运行 `npm run check:sdk-revision`；手动修改镜像路径会直接失败
+- `contract/` / `tools/` 的变更先进入核心，再由维护者发起同步 PR

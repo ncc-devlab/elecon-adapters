@@ -11,9 +11,11 @@
     "tools"
   ],
   "scripts": {
-    "check": "npm run check:sdk && npm run check:packages && npm test",
+    "check": "npm run check:sdk && npm run check:sdk-revision && npm run check:packages && npm test",
     "check:sdk": "npm run scripts:check-sdk -w tools",
+    "check:sdk-revision": "node scripts/check-sdk-revision.mjs",
     "check:packages": "tsx scripts/check-packages.ts",
+    "sync:sdk": "node scripts/sync-sdk.mjs",
     "test": "node --test school-scripts/*/tests/*.test.mjs",
     "test:xidian": "node --test school-scripts/xidian/tests/*.test.mjs",
     "test:chaoxing": "node --test school-scripts/xidian-chaoxing/tests/*.test.mjs",

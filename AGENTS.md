@@ -5,7 +5,7 @@
 ## 硬边界
 
 - **单一基线**：不在预发阶段堆叠历史版本或兼容分支。契约变化同步更新本仓 `contract/` 镜像与全部包。
-- **只读镜像**：`contract/`、`tools/`、`school-scripts/_template/` 来自核心仓，手改会在下次同步时丢失。需要变更先改核心，再整体同步。
+- **只读镜像**：`contract/`、`tools/`、`school-scripts/_template/`、`school-scripts/test-support/` 与测试用 `client/assets/stdlib/html.bundle.js` 来自核心仓，手改会在下次同步时丢失。需要变更先改核心，再用 `npm run sync:sdk -- --core <path> --commit <sha>` 整体同步；`SDK_REVISION.json` 记录固定提交与树哈希，CI 会校验。
 - **不执行学校代码做校验**：`npm run check` 只做静态解析、清单策略与文件图校验；不得为了“验证”而运行真实学校请求或执行任意脚本。
 - **密钥与隐私**：禁止提交发布私钥、真实账号、Cookie、学号、手机号、抓包原文或未脱敏日志。测试夹具必须合成或脱敏。
 - **包身份**：`id`、`schoolId` 与发布者公钥绑定发布记录；版本号递增后才允许改变内容。

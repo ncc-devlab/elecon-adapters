@@ -1,0 +1,12 @@
+{
+  "format": "elecon-adapters/sdk-revision/v1",
+  "coreCommit": "95669867808d6388f327f18bcffed0666b9a8675",
+  "syncedAt": "2026-12-06T14:16:39.714Z",
+  "paths": {
+    "contract": "6e3351a8b31eb0e559c548fab3aaca3e51808c693c9f302701a7662fc0a8058b",
+    "tools": "af0fa87e17d2d8d79eae742d75bdfcc416d766b5c57b5d47d4583b35df9d6d7b",
+    "school-scripts/_template": "20ff8ddfe5890a6c30b41d20599784e1d6767a8c83e4ac62af085c4c98876187",
+    "school-scripts/test-support": "824c79a901b4711f22d5a071ff5efccf93065a6bf6846b055197736161066c5c",
+    "client/assets/stdlib/html.bundle.js": "f60fc6340f19bbcc9c4d8a30f14cb63a9239cfc963b1dd8ce70b314ed301fe88"
+  }
+}

@@ -44,6 +44,17 @@ npm run scripts:package -w tools -- \
 
 > 西电与学习通的构建使用固定发布者指纹校验；没有对应私钥时只能运行静态校验与测试，不能生成可发布产物。
 
+## SDK 同步
+
+`contract/`、`tools/`、`school-scripts/_template/`、`school-scripts/test-support/` 与测试用 `client/assets/stdlib/html.bundle.js` 是核心仓的只读镜像。同步只从**核心提交**读取，不使用核心工作区：
+
+```bash
+npm run sync:sdk -- --core ~/projects/elecon --commit <core-sha>
+npm run check:sdk-revision
+```
+
+同步会整体替换上述路径并写入 `SDK_REVISION.json`（核心提交 + 每个路径的树哈希）。CI 的 `check:sdk-revision` 会拒绝未记录的手改或漏同步。公开仓 CI 不访问私有核心仓；由维护者本地或核心侧受控任务发起同步 PR。
+
 ## 发版与核心同步
 
 1. 在本仓修改源码并递增 `manifest.version`；同一版本号的任何字节变化都会被客户端拒绝。
