@@ -1,0 +1,34 @@
+{
+  "sdkVersion": 1,
+  "id": "community-thu-notices",
+  "version": "1.0.0",
+  "schoolId": "thu",
+  "name": "清华大学 THU Info 公开公告（社区）",
+  "network": {
+    "origins": [
+      "https://app.cs.tsinghua.edu.cn"
+    ]
+  },
+  "browser": false,
+  "accounts": [],
+  "capabilities": [
+    {
+      "id": "notice.detail",
+      "schema": "elecon.notice.detail",
+      "schemaVersion": "1.0"
+    },
+    {
+      "id": "notice.list",
+      "schema": "elecon.notice.list",
+      "schemaVersion": "1.0"
+    }
+  ],
+  "cards": [
+    {
+      "id": "notices",
+      "type": "notice",
+      "title": "服务公告",
+      "defaultVariant": "regular"
+    }
+  ]
+}

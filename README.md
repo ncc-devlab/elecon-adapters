@@ -13,7 +13,8 @@ elecon 学校源码包（`elecon-script/1`）的**唯一源码维护仓**。本�
 | `school-scripts/xidian/` | 西电本/研基础包源码、测试、清单与许可证 |
 | `school-scripts/xidian-chaoxing/` | 西电学习通本/研增强包源码、测试与许可证 |
 | `school-scripts/fudan/` | 复旦大学本科生院公开通知（社区候选） |
-| `school-scripts/xjt/` | 西安交通大学教务处公开通知（社区候选） |
+| `school-scripts/xjt/` | 西安交通大学教务处公开通知（社区候选，列表 + 详情） |
+| `school-scripts/thu/` | 清华大学 THU Info 公开公告（社区候选，列表 + 详情） |
 | `school-scripts/helloworld/` | 离线合成示例，用于验证工具链 |
 | `school-scripts/_template/` | 核心作者模板镜像 |
 | `contract/` | 包清单、能力 Schema、SDK 类型（核心镜像） |
