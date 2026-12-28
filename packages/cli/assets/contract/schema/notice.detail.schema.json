@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "elecon.notice.detail",
+  "title": "通知详情",
+  "type": "object",
+  "required": ["id", "title"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "通知的校内作用域标识。"
+    },
+    "title": {
+      "type": "string",
+      "description": "通知标题。"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://",
+      "description": "通知原文网页 HTTP(S) URI；省略表示源站不提供独立网页地址。"
+    },
+    "content": {
+      "type": "string",
+      "description": "通知正文纯文本；省略表示源站不提供。"
+    },
+    "blocks": {
+      "type": "array",
+      "description": "通知正文结构化排版块列表（段落、小标题与经排版可行性核验的二维数据表格）；省略时按纯文本 content 渲染。",
+      "maxItems": 512,
+      "items": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["paragraph", "heading", "table"],
+            "description": "排版块类型：正文段落、小标题或数据表格。"
+          },
+          "text": {
+            "type": "string",
+            "description": "段落或小标题纯文本；表格块省略。"
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4,
+            "description": "小标题层级（1–4）；非小标题块省略。"
+          },
+          "caption": {
+            "type": "string",
+            "description": "表格标题说明；无标题或非表格块省略。"
+          },
+          "headerRowCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4,
+            "description": "表格顶部表头行数；省略表示无明确表头行。"
+          },
+          "rows": {
+            "type": "array",
+            "description": "归一化二维表格纯文本矩阵（已展开跨行跨列且各行等宽）；非表格块省略。",
+            "minItems": 2,
+            "maxItems": 200,
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 16,
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "通知最后更新时间，RFC3339/UTC；省略表示源站不提供。"
+    },
+    "attachments": {
+      "type": "array",
+      "description": "通知附件列表；省略表示源站不提供。",
+      "items": {
+        "type": "object",
+        "required": ["name", "url"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "附件名称。"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https?://",
+            "description": "附件资源 HTTP(S) URI。"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "附件大小，单位为字节；省略表示源站不提供。"
+          },
+          "mimeType": {
+            "type": "string",
+            "description": "附件的 MIME 类型；省略表示源站不提供。"
+          }
+        }
+      }
+    }
+  }
+}

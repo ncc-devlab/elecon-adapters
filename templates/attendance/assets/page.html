@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- Copyright 2026 elecon contributors. SPDX-License-Identifier: MPL-2.0 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>签到模板</title>
+  <style>
+    body { margin:0; font:100%/1.55 system-ui,sans-serif; background:#F7F7F5; color:#18181B }
+    @media (prefers-color-scheme:dark) { body { background:#121316; color:#F3F4F6 } }
+    main { max-width:36rem; margin:auto; padding:1rem }
+    button { width:100%; min-height:50px; font:inherit; font-weight:650; border-radius:.75rem }
+    output { display:block; margin-top:.75rem }
+  </style>
+</head>
+<body>
+<main>
+  <button id="start">开始签到 / Start</button>
+  <output id="result" role="status"></output>
+</main>
+<script>
+  "use strict";
+  const result = document.getElementById("result");
+  document.getElementById("start").onclick = async () => {
+    try {
+      const outcome = await window.eleconPage.invoke("checkin", "");
+      result.textContent = outcome.status;
+    } catch {
+      result.textContent = "unknown";
+    }
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+{
+  "$comment": "Single source of truth for host-owned Home cards, page templates, and their required capability alternatives. Regenerate with `npm run codegen -w tools`.",
+  "cards": {
+    "notice": {
+      "requiredCapabilities": ["notice.list"],
+      "resizable": true
+    },
+    "schedule": {
+      "requiredCapabilities": ["schedule.week"],
+      "resizable": true
+    },
+    "grades": {
+      "requiredCapabilities": ["grades.list"],
+      "resizable": true
+    },
+    "card": {
+      "requiredCapabilities": ["card.balance"],
+      "resizable": false
+    },
+    "library": {
+      "requiredCapabilities": ["library.loans"],
+      "resizable": true
+    },
+    "exam": {
+      "requiredCapabilities": ["exam.list"],
+      "resizable": false
+    },
+    "classroom": {
+      "requiredCapabilities": ["classroom.buildings", "classroom.available"],
+      "resizable": false
+    },
+    "energy": {
+      "requiredCapabilities": ["energy.meters", "energy.usage"],
+      "resizable": false
+    },
+    "climate": {
+      "requiredCapabilities": ["climate.devices", "climate.status"],
+      "resizable": false
+    },
+    "generic": {
+      "requiredCapabilities": ["generic.section"],
+      "resizable": false
+    },
+    "directory": {
+      "requiredCapabilities": ["directory.phones"],
+      "resizable": false
+    },
+    "faculty": {
+      "requiredCapabilities": ["faculty.search"],
+      "resizable": false
+    }
+  },
+  "pages": {
+    "notice": {
+      "capabilityOptions": [["notice.list"]],
+      "appFeature": true
+    },
+    "schedule": {
+      "capabilityOptions": [["schedule.week"]],
+      "appFeature": true
+    },
+    "grades": {
+      "capabilityOptions": [["grades.list"]],
+      "appFeature": true
+    },
+    "card": {
+      "capabilityOptions": [["card.balance"], ["card.transactions"], ["card.qr"]],
+      "appFeature": true
+    },
+    "library": {
+      "capabilityOptions": [["library.loans"]],
+      "appFeature": true
+    },
+    "exam": {
+      "capabilityOptions": [["exam.list"]],
+      "appFeature": true
+    },
+    "classroom": {
+      "capabilityOptions": [["classroom.buildings", "classroom.available"]],
+      "appFeature": true
+    },
+    "energy": {
+      "capabilityOptions": [["energy.meters", "energy.usage"]],
+      "appFeature": true
+    },
+    "climate": {
+      "capabilityOptions": [["climate.devices", "climate.status"]],
+      "appFeature": true
+    },
+    "generic": {
+      "capabilityOptions": [["generic.section"]],
+      "appFeature": false
+    },
+    "directory": {
+      "capabilityOptions": [["directory.phones"]],
+      "appFeature": true
+    },
+    "faculty": {
+      "capabilityOptions": [["faculty.search"]],
+      "appFeature": true
+    },
+    "forum": {
+      "capabilityOptions": [["forum.session"]],
+      "appFeature": false
+    },
+    "messages": {
+      "capabilityOptions": [["messages.conversations"], ["messages.list"]],
+      "appFeature": true
+    },
+    "package": {
+      "capabilityOptions": [[]],
+      "appFeature": false
+    }
+  },
+  "homeTitleCapabilities": [
+    "notice.list",
+    "schedule.week",
+    "grades.list",
+    "card.balance",
+    "exam.list",
+    "library.loans",
+    "energy.meters",
+    "climate.devices",
+    "classroom.buildings",
+    "directory.phones",
+    "faculty.search"
+  ]
+}

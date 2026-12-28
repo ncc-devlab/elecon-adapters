@@ -1,0 +1,19 @@
+{
+  "name": "elecon-sdk-starter",
+  "version": "1.0.0-alpha.2",
+  "private": true,
+  "type": "module",
+  "description": "Clean Elecon Script SDK distribution & zero-school-code starter branch.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "init": "elecon init",
+    "check": "elecon check",
+    "build": "elecon build"
+  },
+  "devDependencies": {
+    "@elecon/sdk": "file:./dist/elecon-sdk.tgz",
+    "@elecon/cli": "file:./dist/elecon-cli.tgz"
+  }
+}

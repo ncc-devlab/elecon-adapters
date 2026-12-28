@@ -1,0 +1,4 @@
+node_modules/
+dist/*.eleconpkg
+*.pem
+.elecon/

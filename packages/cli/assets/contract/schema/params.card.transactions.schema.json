@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "elecon.params.card.transactions",
+  "$comment": "日期范围 + 分页为通用取数约定，具体来源差异由脚本明确处理（ADR-034/035）。不支持的显式范围应拒绝，不得静默忽略。",
+  "title": "card.transactions 入参",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "from": {
+      "type": "string",
+      "format": "date",
+      "description": "起始日期（含）；省略 = 接口默认窗口"
+    },
+    "to": {
+      "type": "string",
+      "format": "date",
+      "description": "结束日期（含）；省略 = 至今"
+    },
+    "page": { "type": "integer", "minimum": 1, "description": "页码，从 1 起" },
+    "size": { "type": "integer", "minimum": 1, "description": "每页条数" }
+  }
+}

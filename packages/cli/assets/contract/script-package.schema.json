@@ -1,0 +1,2009 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "elecon.script-package",
+  "title": "School script authoring input (ADR-130)",
+  "description": "Business declarations and bundled source input. The /4 entry is limited to 32 MiB of original UTF-8 bytes. Format-specific signing and SDK rules are defined by signed-script-package.schema.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest",
+    "source"
+  ],
+  "properties": {
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 33554432,
+      "pattern": "^[\\s\\S]*\\S[\\s\\S]*$"
+    },
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sdkVersion",
+        "id",
+        "version",
+        "schoolId",
+        "name",
+        "network",
+        "capabilities"
+      ],
+      "properties": {
+        "sdkVersion": {
+          "const": 1,
+          "description": "受信源码脚本 SDK 基线版本（1）。"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+        },
+        "schoolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]+$"
+        },
+        "accounts": {
+          "type": "array",
+          "maxItems": 16,
+          "description": "必填账号需求；[] 明确无需账号，省略表示尚未声明。",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$",
+                "description": "包内稳定账号 ID，不表示凭据 namespace 或权限。"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]+$",
+                "description": "账号名称，纯文本。"
+              },
+              "instructions": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]+$",
+                "description": "账号来源、登录方法与独立性说明，纯文本，不含秘密。"
+              },
+              "authentication": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "namespace",
+                  "interactiveWeb"
+                ],
+                "description": "显式保存密码优先登录。受保护密码经当前调用访问，namespace 仅为同校寻址。",
+                "properties": {
+                  "namespace": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$",
+                    "description": "同校稳定凭据地址；不代表独立权限沙箱。"
+                  },
+                  "interactiveWeb": {
+                    "type": "boolean",
+                    "description": "是否支持主动可见网页登录 fallback；为 true 时 manifest.browser 必须为 true。"
+                  }
+                }
+              },
+              "tunnelId": {
+                "$ref": "#/$defs/tunnelId"
+              },
+              "tunnelPackageId": {
+                "$ref": "#/$defs/tunnelPackageId"
+              },
+              "sessions": {
+                "type": "array",
+                "maxItems": 8,
+                "description": "账号的具名服务会话；第一个为账号页面连接入口。",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "credentials",
+                    "verifyHandler",
+                    "acquisition"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+                    },
+                    "credentials": {
+                      "type": "array",
+                      "maxItems": 32,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 257,
+                        "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*/[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$"
+                      }
+                    },
+                    "verifyHandler": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+                    },
+                    "acquisition": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "kind",
+                        "handler"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128,
+                          "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+                        },
+                        "kind": {
+                          "enum": [
+                            "userInput",
+                            "exchange"
+                          ]
+                        },
+                        "handler": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+                        },
+                        "requires": {
+                          "type": "array",
+                          "maxItems": 8,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "accountId",
+                              "sessionId"
+                            ],
+                            "properties": {
+                              "accountId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+                              },
+                              "sessionId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+                              },
+                              "packageId": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 128,
+                                "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "allOf": [
+                        {
+                          "if": {
+                            "properties": {
+                              "kind": {
+                                "const": "exchange"
+                              }
+                            }
+                          },
+                          "then": {
+                            "required": [
+                              "requires"
+                            ],
+                            "properties": {
+                              "requires": {
+                                "minItems": 1,
+                                "type": "array"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "directProbeOrigin": {
+                "$ref": "#/$defs/directProbeOrigin"
+              },
+              "tunnelMode": {
+                "$ref": "#/$defs/tunnelMode"
+              }
+            },
+            "dependentRequired": {
+              "directProbeOrigin": [
+                "tunnelId"
+              ],
+              "tunnelMode": [
+                "tunnelId"
+              ],
+              "tunnelPackageId": [
+                "tunnelId"
+              ]
+            }
+          }
+        },
+        "homeTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]+$",
+          "description": "Optional single-line homepage title. Omitted: use the school name. Maximum 80 Unicode code points; no control or bidi control characters. Does not rename the package or grant authority."
+        },
+        "websocketOrigins": {
+          "type": "array",
+          "description": "前台有界二进制 WebSocket 精确 wss origins；默认拒绝。",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^wss://(?:[a-zA-Z0-9.-]+|\\[[0-9a-fA-F:.]+\\])(?::[0-9]{1,5})?/?$"
+          }
+        },
+        "deviceInputs": {
+          "type": "array",
+          "description": "Explicit foreground camera, selected image, current WGS84 location and single-file pick/save permissions. Omitted means none; no background or directory access.",
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "camera",
+              "image",
+              "location",
+              "file"
+            ],
+            "type": "string"
+          }
+        },
+        "scanner": {
+          "type": "boolean",
+          "description": "Allow foreground native QR text scanning. Omitted/false denies camera access; does not submit check-in or open URLs."
+        },
+        "tlsNotary": {
+          "type": "boolean",
+          "description": "Allow foreground zero-network TLSNotary Proxy cryptographic proofs against declared origins and websocketOrigins (ADR-145)."
+        },
+        "browser": {
+          "type": "boolean"
+        },
+        "network": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "origins"
+          ],
+          "properties": {
+            "origins": {
+              "type": "array",
+              "maxItems": 128,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "maxLength": 2048,
+                "pattern": "^https?://(?:(?:\\*\\.)?[a-zA-Z0-9.-]+|\\[[0-9a-fA-F:.]+\\])(?::[0-9]{1,5})?/?$"
+              }
+            },
+            "ipAllow": {
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "^[0-9a-fA-F:.]+(?:/[0-9]{1,3})?$"
+              }
+            },
+            "tls": {
+              "type": "array",
+              "maxItems": 16,
+              "description": "面向普通 HTTP(S) 源的声明式自定义 TLS 信任锚策略；TLSNotary 永不读取此字段。",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "origin"
+                ],
+                "properties": {
+                  "origin": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "pattern": "^https://(?:(?:\\*\\.)?[a-zA-Z0-9.-]+|\\[[0-9a-fA-F:.]+\\])(?::[0-9]{1,5})?/?$",
+                    "description": "被 network.origins 覆盖的精确或子域通配 HTTPS origin。"
+                  },
+                  "pinnedCaAssets": {
+                    "$ref": "#/$defs/tlsCaAssets"
+                  },
+                  "pinnedSha256": {
+                    "$ref": "#/$defs/tlsSha256"
+                  },
+                  "allowExpired": {
+                    "type": "boolean",
+                    "description": "仅在与 pinnedCaAssets 或 pinnedSha256 搭配时容忍证书过期（默认 false）。"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "pinnedCaAssets"
+                    ],
+                    "properties": {
+                      "pinnedCaAssets": {}
+                    }
+                  },
+                  {
+                    "required": [
+                      "pinnedSha256"
+                    ],
+                    "properties": {
+                      "pinnedSha256": {}
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "tunnels": {
+          "type": "array",
+          "maxItems": 4,
+          "description": "由本包签名 JS 实现的应用层隧道数据面声明（ADR-146）。",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "endpoints",
+              "handler"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/tunnelId"
+              },
+              "endpoints": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "maxLength": 2048,
+                  "pattern": "^tls://(?:(?:\\*\\.)?[a-zA-Z0-9.-]+|\\[[0-9a-fA-F:.]+\\]):[0-9]{1,5}$"
+                },
+                "description": "数据面受控 openTls 允许直拨的 TLS 端点白名单（tls://<host|*.domain|ip>:<port>）。"
+              },
+              "handler": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$",
+                "description": "包内导出的 handlers.<name> 隧道驱动工厂名。"
+              },
+              "sessionCredential": {
+                "type": "string",
+                "maxLength": 257,
+                "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*/[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$",
+                "description": "数据面 Worker 可通过 getSessionState/saveSessionState 读写的唯一 namespace/key 凭据地址。"
+              },
+              "accountId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$",
+                "description": "可选同包前置认证会话所属账号 ID（须与 sessionId 成对声明）。"
+              },
+              "sessionId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$",
+                "description": "可选同包前置认证会话 ID（须与 accountId 成对声明）。"
+              },
+              "tls": {
+                "$ref": "#/$defs/tlsPolicy"
+              }
+            },
+            "dependentRequired": {
+              "accountId": [
+                "sessionId"
+              ],
+              "sessionId": [
+                "accountId"
+              ]
+            }
+          }
+        },
+        "capabilities": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "enum": [
+                  "account.session",
+                  "calendar.academic",
+                  "card.balance",
+                  "card.qr",
+                  "card.transactions",
+                  "classroom.available",
+                  "classroom.buildings",
+                  "classroom.prefetch",
+                  "climate.command",
+                  "climate.devices",
+                  "climate.status",
+                  "directory.phones",
+                  "energy.meters",
+                  "energy.usage",
+                  "exam.list",
+                  "faculty.review.submit",
+                  "faculty.reviews",
+                  "faculty.search",
+                  "forum.session",
+                  "generic.section",
+                  "gpa.summary",
+                  "grades.list",
+                  "library.loans",
+                  "library.search",
+                  "messages.conversations",
+                  "messages.enrich",
+                  "messages.history",
+                  "messages.image",
+                  "messages.list",
+                  "messages.open",
+                  "messages.send",
+                  "messages.session",
+                  "notice.detail",
+                  "notice.list",
+                  "page.action",
+                  "page.query",
+                  "profile.me",
+                  "query.controls",
+                  "query.prefetch",
+                  "schedule.week",
+                  "term.list"
+                ]
+              },
+              "accountId": {
+                "$ref": "#/$defs/accountId"
+              },
+              "tunnelId": {
+                "$ref": "#/$defs/tunnelId"
+              },
+              "tunnelPackageId": {
+                "$ref": "#/$defs/tunnelPackageId"
+              },
+              "credentials": {
+                "$ref": "#/$defs/capabilityCredentials"
+              },
+              "requiredSessions": {
+                "$ref": "#/$defs/requiredSessions"
+              },
+              "dataAccess": {
+                "$ref": "#/$defs/dataAccess"
+              },
+              "directProbeOrigin": {
+                "$ref": "#/$defs/directProbeOrigin"
+              },
+              "tunnelMode": {
+                "$ref": "#/$defs/tunnelMode"
+              }
+            },
+            "dependentRequired": {
+              "directProbeOrigin": [
+                "tunnelId"
+              ],
+              "tunnelMode": [
+                "tunnelId"
+              ],
+              "tunnelPackageId": [
+                "tunnelId"
+              ]
+            }
+          }
+        },
+        "home": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "capability"
+            ],
+            "properties": {
+              "capability": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "enum": [
+                  "calendar.academic",
+                  "card.balance",
+                  "card.transactions",
+                  "classroom.available",
+                  "classroom.buildings",
+                  "climate.devices",
+                  "climate.status",
+                  "directory.phones",
+                  "energy.meters",
+                  "energy.usage",
+                  "exam.list",
+                  "faculty.search",
+                  "generic.section",
+                  "gpa.summary",
+                  "grades.list",
+                  "library.loans",
+                  "library.search",
+                  "notice.detail",
+                  "notice.list",
+                  "profile.me",
+                  "schedule.week",
+                  "term.list"
+                ]
+              },
+              "ttlSeconds": {
+                "type": "integer",
+                "minimum": 30,
+                "maximum": 86400
+              },
+              "params": {
+                "type": "object"
+              },
+              "preload": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "cards": {
+          "description": "Host-owned business card presentation suggestions; local user layout takes precedence.",
+          "type": "array",
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "defaultVariant"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "notice",
+                  "schedule",
+                  "grades",
+                  "card",
+                  "library",
+                  "exam",
+                  "classroom",
+                  "energy",
+                  "climate",
+                  "generic",
+                  "directory",
+                  "faculty"
+                ],
+                "description": "Stable host business-card type; the package must provide all its required capabilities."
+              },
+              "defaultVariant": {
+                "type": "string",
+                "enum": [
+                  "compact",
+                  "regular",
+                  "expanded"
+                ],
+                "description": "Suggested host presentation; only notice, schedule, grades, library support compact/expanded in this version."
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "notice",
+                        "schedule",
+                        "grades",
+                        "library"
+                      ]
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "defaultVariant": {
+                      "const": "regular"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "localization": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "defaultLocale",
+            "messages"
+          ],
+          "description": "包内纯文本语言字典，作者自选语言；完整资源纳入批准digest，缺省不提供i18n。",
+          "properties": {
+            "defaultLocale": {
+              "type": "string",
+              "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-[A-Z]{2}|-[0-9]{3})?$(?![\\s\\S])",
+              "description": "默认语言的canonical BCP47受限标签，必须存在于messages；非完整IANA注册校验。"
+            },
+            "messages": {
+              "type": "object",
+              "minProperties": 1,
+              "maxProperties": 32,
+              "propertyNames": {
+                "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-[A-Z]{2}|-[0-9]{3})?$(?![\\s\\S])"
+              },
+              "description": "语言标签到纯文本字典；默认字典定义全部key，其他字典可缺key并回退默认。整体localization JSON UTF8限256KiB。",
+              "additionalProperties": {
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 1024,
+                "propertyNames": {
+                  "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,127}$(?![\\s\\S])"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 4096,
+                  "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F]*$"
+                }
+              }
+            }
+          }
+        },
+        "school": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "name",
+            "type"
+          ],
+          "description": "院校展示分组；不改变 schoolId 授权范围。",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$",
+              "description": "稳定展示分组ID。"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]+$",
+              "description": "学校主标题。"
+            },
+            "type": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name"
+              ],
+              "description": "学校内身份/类型展示。",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$",
+                  "description": "脚本自选稳定类型ID。"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]+$",
+                  "description": "类型副标题。"
+                }
+              }
+            }
+          }
+        },
+        "pages": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "title",
+              "template"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]+$",
+                "description": "二级页显示标题（必填）；单行纯文本，不含控制或双向格式字符。"
+              },
+              "template": {
+                "enum": [
+                  "notice",
+                  "schedule",
+                  "grades",
+                  "card",
+                  "library",
+                  "exam",
+                  "classroom",
+                  "energy",
+                  "climate",
+                  "generic",
+                  "directory",
+                  "faculty",
+                  "forum",
+                  "messages",
+                  "package"
+                ]
+              },
+              "tab": {
+                "type": "boolean"
+              },
+              "asset": {
+                "type": "string",
+                "maxLength": 255,
+                "pattern": "^(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\\.html$",
+                "description": "template 为 package 时必填：包内零出网单文档 HTML 入口（最多 256 KiB），由宿主受控 WebView 渲染为通用二级页。"
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "template": {
+                      "const": "package"
+                    }
+                  },
+                  "required": [
+                    "template"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "asset": {}
+                  },
+                  "required": [
+                    "asset"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "properties": {
+                      "asset": {}
+                    },
+                    "required": [
+                      "asset"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "datasets": {
+          "type": "array",
+          "maxItems": 16,
+          "description": "由宿主管理的私有 JSON 数据集；来源、身份、版本及额度由宿主绑定，不暴露 SQL、路径或密钥。省略表示无私有数据集。",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "version",
+              "ttlSeconds",
+              "maxEntries",
+              "maxBytes"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9._-]{0,63}$",
+                "description": "包内唯一数据集标识，不是文件路径或权限沙箱。"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1024,
+                "description": "私有数据格式版本；变更后使用独立地址，宿主不无声迁移旧值。"
+              },
+              "ttlSeconds": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 30,
+                "maximum": 86400,
+                "description": "缓存有效秒数30–86400；kind=storage时必须为null。读取不延长时效。"
+              },
+              "maxEntries": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 128,
+                "description": "该数据集最多保存的记录数；超出拒绝整次提交。"
+              },
+              "maxBytes": {
+                "type": "integer",
+                "minimum": 1024,
+                "maximum": 1048576,
+                "description": "该数据集 JSON 编码总字节上限；单条另受64KiB宿主限制。"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "cache",
+                  "storage"
+                ],
+                "description": "cache为可淘汰缓存（默认），storage为当前业务身份的持久JSON状态，不按TTL淘汰。"
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "storage"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "ttlSeconds": {
+                      "type": "null"
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "ttlSeconds": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "dependencies": {
+          "type": "array",
+          "maxItems": 16,
+          "description": "Required packages pinned by full public key and inclusive/exclusive version bounds, not credential permissions.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "packageId",
+              "publicKey",
+              "minVersion",
+              "maxVersionExclusive"
+            ],
+            "properties": {
+              "packageId": {
+                "type": "string",
+                "maxLength": 128,
+                "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$",
+                "description": "Stable package identifier; distinct from current package."
+              },
+              "publicKey": {
+                "$ref": "#/$defs/publisherKey",
+                "description": "Immutable provider public key."
+              },
+              "minVersion": {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+                "description": "Inclusive minimum package version."
+              },
+              "maxVersionExclusive": {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+                "description": "Exclusive maximum package version."
+              }
+            }
+          }
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 32,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9._-]{0,63}$"
+                  },
+                  "dataset": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9._-]{0,63}$"
+                  },
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._-]{1,128}$"
+                  },
+                  "kind": {
+                    "const": "text"
+                  },
+                  "label": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 16,
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "pattern": "^(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2066-\\u2069])[\\s\\S]*\\S[\\s\\S]*$"
+                    }
+                  },
+                  "description": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 16,
+                    "propertyNames": {
+                      "type": "string",
+                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^(?![\\s\\S]*[\\u0000-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2066-\\u2069])[\\s\\S]*\\S[\\s\\S]*$"
+                    }
+                  },
+                  "maxBytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1024
+                  }
+                },
+                "required": [
+                  "id",
+                  "dataset",
+                  "key",
+                  "kind",
+                  "label",
+                  "description"
+                ]
+              }
+            }
+          },
+          "required": [
+            "fields"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "cards"
+            ],
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "notice"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "notice"
+                    }
+                  }
+                },
+                "maxContains": 1
+              },
+              "capabilities": {
+                "type": "array",
+                "allOf": [
+                  {
+                    "contains": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "const": "notice.list"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "cards"
+            ],
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "schedule"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "schedule"
+                    }
+                  }
+                },
+                "maxContains": 1
+              },
+              "capabilities": {
+                "type": "array",
+                "allOf": [
+                  {
+                    "contains": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "const": "schedule.week"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "cards"
+            ],
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "grades"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "grades"
+                    }
+                  }
+                },
+                "maxContains": 1
+              },
+              "capabilities": {
+                "type": "array",
+                "allOf": [
+                  {
+                    "contains": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "const": "grades.list"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "cards"
+            ],
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "card"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "card"
+                    }
+                  }
+                },
+                "maxContains": 1
+              },
+              "capabilities": {
+                "type": "array",
+                "allOf": [
+                  {
+                    "contains": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "const": "card.balance"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "cards"
+            ],
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "library"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "library"
+                    }
+                  }
+                },
+                "maxContains": 1
+              },
+              "capabilities": {
+                "type": "array",
+                "allOf": [
+                  {
+                    "contains": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "const": "library.loans"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "cards"
+            ],
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "exam"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "exam"
+                    }
+                  }
+                },
+                "maxContains": 1
+              },
+              "capabilities": {
+                "type": "array",
+                "allOf": [
+                  {
+                    "contains": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "const": "exam.list"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "cards"
+            ],
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "classroom"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "classroom"
+                    }
+                  }
+                },
+                "maxContains": 1
+              },
+              "capabilities": {
+                "type": "array",
+                "allOf": [
+                  {
+                    "contains": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "const": "classroom.buildings"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "contains": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "const": "classroom.available"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "cards"
+            ],
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "energy"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "energy"
+                    }
+                  }
+                },
+                "maxContains": 1
+              },
+              "capabilities": {
+                "type": "array",
+                "allOf": [
+                  {
+                    "contains": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "const": "energy.meters"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "contains": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "const": "energy.usage"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "cards"
+            ],
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "climate"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "climate"
+                    }
+                  }
+                },
+                "maxContains": 1
+              },
+              "capabilities": {
+                "type": "array",
+                "allOf": [
+                  {
+                    "contains": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "const": "climate.devices"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "contains": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "const": "climate.status"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "cards"
+            ],
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "generic"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "generic"
+                    }
+                  }
+                },
+                "maxContains": 1
+              },
+              "capabilities": {
+                "type": "array",
+                "allOf": [
+                  {
+                    "contains": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "const": "generic.section"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "cards"
+            ],
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "directory"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "directory"
+                    }
+                  }
+                },
+                "maxContains": 1
+              },
+              "capabilities": {
+                "type": "array",
+                "allOf": [
+                  {
+                    "contains": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "const": "directory.phones"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "cards"
+            ],
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "faculty"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "cards": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "faculty"
+                    }
+                  }
+                },
+                "maxContains": 1
+              },
+              "capabilities": {
+                "type": "array",
+                "allOf": [
+                  {
+                    "contains": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "const": "faculty.search"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "accounts"
+            ],
+            "properties": {
+              "accounts": {
+                "type": "array",
+                "contains": {
+                  "type": "object",
+                  "required": [
+                    "authentication"
+                  ],
+                  "properties": {
+                    "authentication": {
+                      "type": "object",
+                      "required": [
+                        "interactiveWeb"
+                      ],
+                      "properties": {
+                        "interactiveWeb": {
+                          "const": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "browser": {
+                "const": true
+              }
+            },
+            "required": [
+              "browser"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "requiredSessions": {
+      "type": "array",
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accountId",
+          "sessionId"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+          },
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+          }
+        }
+      },
+      "description": "本包账号/会话引用，宿主解析完整依赖后一次取得凭据运行权。"
+    },
+    "dataAccess": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9._-]{0,63}$"
+      },
+      "description": "能力可访问的同包数据集；空数组不访问，省略保留全包访问。宿主绑定身份并按数据集取得运行权。"
+    },
+    "publisherKey": {
+      "type": "object",
+      "description": "Immutable publisher key, not a credential permission.",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "value"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "ed25519",
+          "description": "Only Ed25519 is supported."
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]{43}=$",
+          "description": "Canonical Base64 encoding of the 32-byte public key."
+        }
+      }
+    },
+    "directProbeOrigin": {
+      "type": "string",
+      "maxLength": 2048,
+      "pattern": "^https://[^/?#@]+$",
+      "description": "设备网络可选路径的已批准 HTTPS origin。调用前以无凭据 HEAD 检查可达性，缺省时沿用强制隧道。"
+    },
+    "tunnelMode": {
+      "type": "string",
+      "enum": [
+        "required",
+        "onDemand"
+      ],
+      "description": "隧道启用策略：required（默认）在调用前强制准备并启用隧道；onDemand 默认直连，仅当脚本在 ctx.fetch 中显式传入 tunnel:\"tunnel\" 时按需惰性校验隧道会话并激活隧道（不主动弹窗打断）。"
+    },
+    "tunnelId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$",
+      "description": "该账号/能力依赖的应用隧道 ID（本包 manifest.tunnels[].id 或跨包依赖中的隧道 ID）。"
+    },
+    "tunnelPackageId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$",
+      "description": "可选跨包隧道提供方包 ID；必须声明于 manifest.dependencies 且已按公钥与版本区间固定。"
+    },
+    "tlsCaAssets": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 255,
+        "pattern": "^assets/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\\.(?:pem|crt)$"
+      },
+      "description": "签名包内 PEM/CRT 根或中间 CA 资产路径（单文件 <= 64 KiB）。"
+    },
+    "tlsSha256": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "description": "叶证书 DER 的 64 位小写十六进制 SHA-256 指纹白名单。"
+    },
+    "tlsPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "声明式自定义 TLS 信任锚策略；至少固定 CA 资产或叶证书 SHA-256 之一，永不提供 insecureSkipVerify。",
+      "properties": {
+        "pinnedCaAssets": {
+          "$ref": "#/$defs/tlsCaAssets"
+        },
+        "pinnedSha256": {
+          "$ref": "#/$defs/tlsSha256"
+        },
+        "allowExpired": {
+          "type": "boolean",
+          "description": "仅在与 pinnedCaAssets 或 pinnedSha256 搭配时容忍证书过期（默认 false）。"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "pinnedCaAssets"
+          ],
+          "properties": {
+            "pinnedCaAssets": {}
+          }
+        },
+        {
+          "required": [
+            "pinnedSha256"
+          ],
+          "properties": {
+            "pinnedSha256": {}
+          }
+        }
+      ]
+    },
+    "accountId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$",
+      "description": "本包已声明的非会话门户关联账号 ID（如 forum.session 关联 ruisi）。"
+    },
+    "capabilityCredentials": {
+      "type": "array",
+      "maxItems": 32,
+      "uniqueItems": true,
+      "description": "本次能力调用除 requiredSessions 传递闭包外可能访问的 namespace/key 凭据地址；空数组明确不访问凭据。",
+      "items": {
+        "type": "string",
+        "maxLength": 257,
+        "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*/[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$"
+      }
+    }
+  }
+}

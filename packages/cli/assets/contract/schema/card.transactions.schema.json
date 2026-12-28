@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "elecon.card.transactions",
+  "title": "一卡通交易流水",
+  "type": "object",
+  "required": ["items"],
+  "properties": {
+    "cardNumber": { "type": "string", "minLength": 1, "description": "校内作用域的真实一卡通卡号；可选，缺失表示来源未提供，查询结果属于当前已认证校园卡账户，不得用学号、openid 或占位值替代。" },
+    "cardNumberMasked": { "type": "string", "description": "脱敏后的一卡通卡号；可选，缺失表示学校不提供。" },
+    "cardType": { "type": "string", "description": "一卡通卡片类型；可选，缺失表示学校不提供。" },
+    "accountType": { "type": "string", "description": "一卡通账户类型；可选，缺失表示学校不提供。" },
+    "campus": { "type": "string", "description": "一卡通所属校区；可选，缺失表示学校不提供。" },
+    "wallet": { "type": "string", "description": "交易所属钱包；可选，缺失表示学校不提供。" },
+    "page": { "type": "integer", "minimum": 1, "description": "当前结果页码，从 1 开始；可选，缺失表示该数据源不使用页码分页。" },
+    "size": { "type": "integer", "minimum": 1, "description": "当前分页的每页条数；可选，缺失表示该数据源不提供。" },
+    "cursor": { "type": "string", "description": "分页游标，用于拉取下一批交易流水；可选，缺失表示不使用游标分页或已到末尾。" },
+    "total": { "type": "integer", "minimum": 0, "description": "符合条件的交易总条数；可选，缺失表示学校不提供。" },
+    "hasNext": { "type": "boolean", "description": "是否还有下一批交易；可选，缺失表示学校不提供。" },
+    "windowStart": { "type": "string", "format": "date-time", "description": "本次流水覆盖时间窗口的起始时刻，RFC3339/UTC；可选，缺失表示学校不提供。" },
+    "windowEnd": { "type": "string", "format": "date-time", "description": "本次流水覆盖时间窗口的结束时刻，RFC3339/UTC；可选，缺失表示学校不提供。" },
+    "snapshotAt": { "type": "string", "format": "date-time", "description": "本次流水快照采集时刻，RFC3339/UTC；可选，缺失表示学校不提供。" },
+    "items": {
+      "type": "array",
+      "description": "一卡通交易记录列表。",
+      "items": {
+        "type": "object",
+        "required": ["time", "amountMinor", "currency", "direction"],
+        "properties": {
+          "time": { "type": "string", "format": "date-time", "description": "交易发生时刻，RFC3339/UTC。" },
+          "transactionId": { "type": "string", "description": "校内作用域的交易标识；可选，缺失表示学校不提供。" },
+          "postedAt": { "type": "string", "format": "date-time", "description": "交易入账时刻，RFC3339/UTC；可选，缺失表示学校不提供。" },
+          "amountMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "$comment": "与 card.balance.amountMinor 不同：余额可为负（透支），交易额恒非负且由 direction 表示收支，故此处加 minimum:0。",
+            "description": "最小货币单位（如分），非负；收支方向由 direction 表示"
+          },
+          "currency": { "type": "string", "pattern": "^[A-Z]{3}$", "description": "交易金额的 ISO 4217 三字母大写货币码，如 CNY。" },
+          "direction": {
+            "type": "string",
+            "enum": ["debit", "credit", "refund", "reversal", "freeze", "transfer", "subsidy", "unknown"],
+            "description": "debit=支出 credit=充值/入账"
+          },
+          "merchant": { "type": "string", "description": "交易商户名称；可选，缺失表示学校不提供。" },
+          "location": { "type": "string", "description": "交易地点；可选，缺失表示学校不提供。" },
+          "status": { "type": "string", "enum": ["final", "pending", "failed", "cancelled", "unknown"], "description": "交易状态：final=已完成，pending=处理中，failed=失败，cancelled=已取消，unknown=未知；可选，缺失表示学校不提供。" },
+          "balanceAfterMinor": {
+            "type": "integer",
+            "description": "本笔交易后余额（最小货币单位）；可选"
+          },
+          "type": { "type": "string", "description": "交易类型原文/归类；可选" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "elecon.params.faculty.review.submit",
+  "title": "教师评价投稿参数",
+  "type": "object",
+  "required": [
+    "teacherId",
+    "teacherName",
+    "subject",
+    "content",
+    "rating",
+    "requestId"
+  ],
+  "properties": {
+    "teacherId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "同来源教师ID。"
+    },
+    "teacherName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "同来源搜索结果教师显示名；当教师目录与评价服务分离时供学校脚本对齐目标教师。"
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "课程名称，去除首尾空白。"
+    },
+    "content": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 2000,
+      "description": "用户主动输入的评价纯文本。"
+    },
+    "rating": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "thumbs",
+            "thumbsNeutral",
+            "stars5",
+            "percent100"
+          ],
+          "description": "与教师评价列表声明一致的总体评分制式。"
+        },
+        "sentiment": {
+          "type": "string",
+          "enum": [
+            "good",
+            "neutral",
+            "bad"
+          ],
+          "description": "thumbs / thumbsNeutral 制式下用户选择的态度。"
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "stars5（整星 1–5、半星 0.5–5）或 percent100（0–100）制式下用户选择的总体分数。"
+        }
+      },
+      "description": "用户明确提交的总体评分。"
+    },
+    "difficultyScore": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 10,
+      "description": "可选课程难度评分（遵循列表 dimensions.difficulty 声明范围）；未选择或来源不支持时省略。"
+    },
+    "wouldTakeAgain": {
+      "type": "boolean",
+      "description": "可选「是否愿意再选」；未选择或来源不支持时省略。"
+    },
+    "tags": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "description": "可选评价标签标识列表（来自列表 dimensions.tags.options）；未选择或来源不支持时省略。"
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 16,
+      "maxLength": 128,
+      "description": "本次显式投稿的幂等标识；同内容重试必须沿用。",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    }
+  },
+  "additionalProperties": false
+}

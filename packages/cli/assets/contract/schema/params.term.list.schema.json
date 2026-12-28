@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "elecon.params.term.list",
+  "title": "term.list 入参",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "includePast": { "type": "boolean", "description": "是否包含历史学期列表；缺省由学校脚本按默认策略返回。" }
+  }
+}

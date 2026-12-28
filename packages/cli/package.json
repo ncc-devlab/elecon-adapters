@@ -1,0 +1,39 @@
+{
+  "name": "@elecon/cli",
+  "version": "1.0.0-alpha.2",
+  "description": "Standalone Elecon script package compiler, validator, scaffolder, and Ed25519 signer.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "elecon": "./dist/cli.mjs"
+  },
+  "exports": {
+    ".": {
+      "default": "./dist/cli.mjs"
+    },
+    "./register-stdlib": {
+      "default": "./dist/register-stdlib.mjs"
+    },
+    "./testing-data": {
+      "default": "./dist/testing-data.mjs"
+    }
+  },
+  "files": [
+    "dist",
+    "assets",
+    "LICENSE",
+    "README.md"
+  ],
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "esbuild": "^0.28.1",
+    "typescript": "^5.6.0"
+  },
+  "peerDependencies": {
+    "@elecon/sdk": ">=1.0.0-0 <2.0.0"
+  }
+}

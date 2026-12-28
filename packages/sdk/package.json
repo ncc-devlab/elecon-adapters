@@ -1,0 +1,40 @@
+{
+  "name": "@elecon/sdk",
+  "version": "1.0.0-alpha.2",
+  "description": "Elecon school script SDK types, runtime helpers, and offline testing harness.",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "runtime.js",
+    "runtime.d.ts",
+    "testing.js",
+    "testing.d.ts",
+    "types.d.ts",
+    "globals.d.ts",
+    "stdlib.d.ts",
+    "package-page.d.ts",
+    "generated",
+    "LICENSE",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./runtime": {
+      "types": "./runtime.d.ts",
+      "default": "./runtime.js"
+    },
+    "./testing": {
+      "types": "./testing.d.ts",
+      "default": "./testing.js"
+    }
+  }
+}

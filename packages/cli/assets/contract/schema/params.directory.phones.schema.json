@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "elecon.params.directory.phones",
+  "title": "电话黄页参数",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "query": {
+      "type": "string",
+      "description": "用户提交的电话检索关键词（名称、部门、校区或号码）；省略表示拉取基线目录或仅按分类分页浏览，仅在基线目录声明 search 为 script 时由宿主发送。",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "\\S"
+    },
+    "category": {
+      "type": "string",
+      "description": "按学校分类或所属单位筛选；省略表示全部类别，仅在 search 为 script 时由宿主发送。",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S"
+    },
+    "page": {
+      "type": "integer",
+      "description": "从 1 开始的查询页码；省略默认为 1。",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "size": {
+      "type": "integer",
+      "description": "单页返回条数上限；省略由脚本采用默认分页大小。",
+      "minimum": 1,
+      "maximum": 100
+    }
+  }
+}

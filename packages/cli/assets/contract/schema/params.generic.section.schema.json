@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "elecon.params.generic.section",
+  "title": "generic.section 入参",
+  "type": "object",
+  "properties": {
+    "section": {
+      "type": "string",
+      "description": "目标长尾域标识（由学校脚本约定，省略时返回默认块）"
+    }
+  }
+}

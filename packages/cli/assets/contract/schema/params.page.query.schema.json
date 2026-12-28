@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "elecon.params.page.query",
+  "title": "包内页面只读查询参数",
+  "description": "同包页面调用 window.eleconPage.query('page.query', { query, input }) 时由宿主透传；仅用于无副作用读取。",
+  "type": "object",
+  "properties": {
+    "query": {
+      "type": "string",
+      "description": "同包页面声明的只读查询标识（小写字母、数字、点与下划线）。",
+      "pattern": "^[a-z][a-z0-9_.]{0,63}$"
+    },
+    "input": {
+      "type": "string",
+      "maxLength": 8192,
+      "description": "同包页面编码的本次查询参数，最多 8192 个 Unicode 码点，缺省为空；由包解释。"
+    }
+  },
+  "required": [
+    "query"
+  ],
+  "additionalProperties": false
+}

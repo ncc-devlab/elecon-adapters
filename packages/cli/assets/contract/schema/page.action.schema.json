@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "elecon.page.action",
+  "title": "包内页面前台动作结果",
+  "description": "包内零出网 HTML 页面经用户手势触发的同包前台动作结果；宿主不理解业务语义，仅透传受约束的状态与原因标识。",
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "description": "succeeded/already 需脚本核验；unknown 表示副作用可能已发生且不可自动重发。",
+      "enum": [
+        "succeeded",
+        "already",
+        "ended",
+        "unsupported",
+        "cancelled",
+        "rejected",
+        "unknown"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "description": "脚本自定义的未完成原因标识（小写字母、数字与下划线），由同包页面解释；无法判断时省略。",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    },
+    "referenceId": {
+      "type": "string",
+      "description": "已严格解析的业务对象 ID（如活动 ID）；取消或无有效对象时省略。",
+      "maxLength": 128
+    },
+    "data": {
+      "description": "可选同包结构化结果负载，由同包页面解释，受宿主回复字节上限约束。"
+    }
+  },
+  "required": [
+    "status"
+  ]
+}

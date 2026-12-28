@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "elecon.messages.image",
+  "title": "消息图片",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "mimeType": {
+      "type": "string",
+      "enum": [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+      ],
+      "description": "图片编码格式，必须与字节魔数匹配。"
+    },
+    "base64": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 3495256,
+      "pattern": "^[A-Za-z0-9+/]+={0,2}$",
+      "description": "图片文件的标准 base64，解码后最多 2.5 MiB（2,621,440 字节）。"
+    }
+  },
+  "required": [
+    "mimeType",
+    "base64"
+  ]
+}

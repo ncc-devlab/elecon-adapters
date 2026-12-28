@@ -1,0 +1,367 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "elecon.faculty.reviews",
+  "title": "教师评价",
+  "type": "object",
+  "required": [
+    "teacherId",
+    "ratingScale",
+    "items",
+    "sourceLabel",
+    "sourceUrl"
+  ],
+  "properties": {
+    "teacherId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "与请求相同的教师ID，属于搜索来源。"
+    },
+    "teacherName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "评价来源对应的教师显示姓名，纯文本；当教师目录与评价服务分离时供脚本对齐与核对，缺失时沿用搜索结果姓名。"
+    },
+    "ratingScale": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "thumbs",
+            "thumbsNeutral",
+            "stars5",
+            "percent100"
+          ],
+          "description": "总体评分制式：thumbs（赞/踩）、thumbsNeutral（赞/中评/踩）、stars5（5星制：whole 为 1–5，half 为 0.5–5）、percent100（百分制 0–100）。"
+        },
+        "starStep": {
+          "type": "string",
+          "enum": [
+            "whole",
+            "half"
+          ],
+          "description": "仅 stars5 生效：whole（一星步进 1–5）或 half（半星步进 0.5–5）；省略默认 whole。"
+        }
+      },
+      "description": "总体评价打分制式声明，由脚本作者按学校评价服务选择，驱动列表展示、统计摘要与投稿控件。"
+    },
+    "dimensions": {
+      "type": "object",
+      "properties": {
+        "difficulty": {
+          "type": "object",
+          "required": [
+            "min",
+            "max"
+          ],
+          "properties": {
+            "min": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5,
+              "description": "课程难度量表最低分（通常为 1，表示非常轻松）。"
+            },
+            "max": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 10,
+              "description": "课程难度量表最高分（通常为 5，表示非常硬核），须大于 min。"
+            },
+            "step": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 1,
+              "description": "课程难度步进值（0.5 或 1）；省略默认 1。"
+            },
+            "optional": {
+              "type": "boolean",
+              "description": "投稿时课程难度是否选填；省略或 true 表示选填，false 表示必填。"
+            }
+          },
+          "description": "课程难度评分维度声明；省略表示评价来源不支持课程难度打分。"
+        },
+        "wouldTakeAgain": {
+          "type": "object",
+          "properties": {
+            "optional": {
+              "type": "boolean",
+              "description": "投稿时「是否愿意再选」是否选填；省略或 true 表示选填，false 表示必填。"
+            }
+          },
+          "description": "「是否愿意再选」维度声明；省略表示评价来源不支持该维度。"
+        },
+        "tags": {
+          "type": "object",
+          "required": [
+            "maxSelect",
+            "options"
+          ],
+          "properties": {
+            "minSelect": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10,
+              "description": "单条评价最少须选择的标签数量；省略或 0 表示标签选填，大于等于 1 表示必填且须小于等于 maxSelect。"
+            },
+            "maxSelect": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "description": "单条评价最多可选择的标签数量。"
+            },
+            "options": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 50,
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "label"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "来源内稳定的受控标签标识，投稿时原样回传。"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "按当前语言本地化后的标签展示文本，纯文本。"
+                  },
+                  "polarity": {
+                    "type": "string",
+                    "enum": [
+                      "positive",
+                      "neutral",
+                      "negative"
+                    ],
+                    "description": "可选标签情感极性，供原生界面区分柔和徽章样式。"
+                  }
+                }
+              },
+              "description": "可供选择与展示的受控标签词典，id 在列表内唯一。"
+            }
+          },
+          "description": "受控评价标签维度声明；省略表示评价来源不支持标签选择。"
+        },
+        "subjects": {
+          "type": "array",
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": "该教师在评价来源中已有的课程名称候选列表，供投稿表单快捷点选，用户仍可自由输入新课程名称；省略表示未提供候选。"
+        }
+      },
+      "description": "扩展评价维度与表单选项声明，由脚本按学校评价服务声明，驱动多维列表展示、统计摘要与投稿控件；省略表示仅使用基础评分与正文。"
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "subject",
+          "content",
+          "rating",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "来源内稳定评价ID。"
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "来源课程名；未注明时由来源明确标注。"
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000,
+            "description": "评价纯文本，不作为HTML执行。"
+          },
+          "rating": {
+            "type": "object",
+            "properties": {
+              "sentiment": {
+                "type": "string",
+                "enum": [
+                  "good",
+                  "neutral",
+                  "bad"
+                ],
+                "description": "态度评级：thumbs 使用 good/bad；thumbsNeutral 使用 good/neutral/bad。"
+              },
+              "score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "总体数值评分：stars5 整星为 1–5、半星为 0.5–5，percent100 为 0–100。"
+              }
+            },
+            "description": "与顶层 ratingScale 对应的总体评分结果。"
+          },
+          "difficultyScore": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "可选课程难度评分（遵循 dimensions.difficulty 量表，数值越高表示难度越大）；缺失表示本条未评价难度。"
+          },
+          "wouldTakeAgain": {
+            "type": "boolean",
+            "description": "可选作者是否愿意再选该教师课程；缺失表示本条未作答。"
+          },
+          "tags": {
+            "type": "array",
+            "maxItems": 10,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "可选本条评价附带的标签标识（优先按 dimensions.tags.options 匹配展示文案）；缺失表示无标签。"
+          },
+          "createdAt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "评价发布时间，RFC3339；不是抓取时间。",
+            "format": "date-time"
+          }
+        }
+      },
+      "description": "当前页评价；空表示本次查询无记录。"
+    },
+    "sourceLabel": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "评价服务的展示名称。"
+    },
+    "sourceUrl": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "description": "评价服务HTTPS来源。",
+      "pattern": "^https://",
+      "format": "uri"
+    },
+    "nextCursor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "description": "下一页不透明游标；缺失表示无后续。"
+    },
+    "statistics": {
+      "type": "object",
+      "required": [
+        "total"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "当前范围全部公开评价数量，单位条。"
+        },
+        "good": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "当前范围全部公开好评数量，单位条（thumbs / thumbsNeutral 提供）。"
+        },
+        "neutral": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "当前范围全部公开中评数量，单位条（thumbsNeutral 提供）。"
+        },
+        "bad": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "当前范围全部公开差评数量，单位条（thumbs / thumbsNeutral 提供）。"
+        },
+        "average": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "当前范围总体平均分（stars5 为 0–5，percent100 为 0–100）。"
+        },
+        "ratedOverallCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "参与总体平均分计算的评价数量，单位条；缺失表示未单独区分分母。"
+        },
+        "averageDifficulty": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "当前范围课程难度平均分（遵循 dimensions.difficulty 量表）；缺失表示未提供或无难度样本。"
+        },
+        "ratedDifficultyCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "参与课程难度平均分计算的评价数量，单位条；缺失表示未提供。"
+        },
+        "wouldTakeAgainCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "选择「愿意再选」的评价数量，单位条（须与 wouldTakeAgainTotal 同时提供）。"
+        },
+        "wouldTakeAgainTotal": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "对「是否愿意再选」作答的评价总数，单位条；须满足 wouldTakeAgainCount <= wouldTakeAgainTotal <= total。"
+        },
+        "topTags": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "count"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "高频标签标识。"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "可选标签展示文本；缺失时按 dimensions.tags.options 查找，均缺失则展示 id。"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "该标签在当前范围评价中的出现次数，单位次。"
+              }
+            }
+          },
+          "description": "当前范围高频标签汇总；缺失表示未提供。"
+        }
+      },
+      "description": "本教师在来源指定查询范围内全部公开评价统计，不受分页影响；缺失表示未提供，不等于零。"
+    }
+  }
+}

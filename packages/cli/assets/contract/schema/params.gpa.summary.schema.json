@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "elecon.params.gpa.summary",
+  "title": "gpa.summary 入参",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "term": { "type": "string", "description": "可选学期标识，如 2025-2026-2；缺省按学校默认范围汇总。" },
+    "window": { "type": "string", "description": "可选统计窗口标识（如学期、学年或全学段）；缺省按学校默认口径统计。" }
+  }
+}

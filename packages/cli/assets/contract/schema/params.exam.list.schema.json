@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "elecon.params.exam.list",
+  "title": "exam.list 入参",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "term": { "type": "string", "description": "可选学期标识，如 2025-2026-2；缺省查询当前学期考试安排。" }
+  }
+}
