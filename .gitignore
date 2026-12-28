@@ -3,5 +3,4 @@ node_modules/
 dist/
 school-scripts/*/dist/
 school-scripts/*/signed/
-client/build/
 *.log

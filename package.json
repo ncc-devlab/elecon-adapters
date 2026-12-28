@@ -10,16 +10,16 @@
   "scripts": {
     "check": "npm run check:packages && npm test",
     "check:packages": "elecon check school-scripts",
-    "test": "node --import @elecon/cli/register-stdlib --test \"school-scripts/*/tests/*.test.mjs\"",
-    "test:chaoxing": "node --import @elecon/cli/register-stdlib --test \"school-scripts/xidian-chaoxing/tests/*.test.mjs\"",
-    "test:community": "node --import @elecon/cli/register-stdlib --test \"school-scripts/xidian-community/tests/*.test.mjs\"",
-    "test:vpn": "node --import @elecon/cli/register-stdlib --test \"school-scripts/xidian-vpn/tests/*.test.mjs\"",
+    "test": "node scripts/run-tests.mjs",
+    "test:chaoxing": "node scripts/run-tests.mjs xidian-chaoxing",
+    "test:community": "node scripts/run-tests.mjs xidian-community",
+    "test:vpn": "node scripts/run-tests.mjs xidian-vpn",
     "build:xidian-chaoxing": "elecon build --project school-scripts/xidian-chaoxing --out-dir school-scripts/xidian-chaoxing/signed",
     "build:xidian-community": "elecon build --project school-scripts/xidian-community --out-dir school-scripts/xidian-community/signed",
     "build:xidian-vpn": "elecon build --project school-scripts/xidian-vpn --out-dir school-scripts/xidian-vpn/signed"
   },
   "dependencies": {
-    "elecon-vpns": "file:../../vpn/elecon-vpns"
+    "elecon-vpns": "git+https://github.com/ncc-devlab/elecon-vpns.git#v0.1.0"
   },
   "devDependencies": {
     "@elecon/cli": "file:./.sdk/elecon-cli.tgz",

@@ -36,6 +36,6 @@ ELECON_SCRIPT_KEY=~/keys/elecon/community/chaoxing.pem npm run build:xidian-chao
 ELECON_SCRIPT_KEY=~/keys/elecon/community/xidian-community.pem npm run build:xidian-community
 ```
 
-> **提示（`elecon-vpns` 依赖切换）**：当前本地工作区中 `package.json` 的 `elecon-vpns` 指向 `file:../../vpn/elecon-vpns` 方便联动调试；当 `elecon-vpns` 推送到公开社区远端并打 tag（如 `v0.1.0`）后，将这一行改为 `"github:ncc-devlab/elecon-vpns#v0.1.0"`（或后续 npm 版本号）即可让 GitHub Actions 远端 CI 全自动运行。
+> **提示（`elecon-vpns` 依赖说明）**：`package.json` 中的 `elecon-vpns` 已固定指向公开社区协议仓标签 `"git+https://github.com/ncc-devlab/elecon-vpns.git#v0.1.0"`（无需 SSH 密钥，可直接用于 GitHub Actions CI 与外部开发者 `npm ci`）。本地联动调试 `vpn/elecon-vpns` 未发布修改时，可临时通过 `npm install --no-save ../../vpn/elecon-vpns` 覆盖测试。
 
 仓库规则见 [AGENTS.md](./AGENTS.md)，作者指南见 [CONTRIBUTING.md](./CONTRIBUTING.md)。

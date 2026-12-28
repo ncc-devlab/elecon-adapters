@@ -373,10 +373,10 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 
 ========================================================================
-Third-Party Notice: vendored pure-JS protocol modules (`src/vendor/elecon-vpns/`)
+Third-Party Notice: bundled pure-JS protocol modules (`elecon-vpns`)
 ========================================================================
 
-Portions in `src/vendor/elecon-vpns/` are adapted from `elecon-vpns` (MIT License):
+The compiled `.eleconpkg` bundles protocol modules from `elecon-vpns` (MIT License):
 
 MIT License
 
