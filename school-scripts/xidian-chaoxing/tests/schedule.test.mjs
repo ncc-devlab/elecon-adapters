@@ -1,9 +1,10 @@
+import { md5Hex as md5 } from "elecon:crypto";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { resolveContractPath } from "@elecon/cli";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
-import { md5 } from "../../xidian/src/md5.js";
 import { scheduleWeek } from "../src/schedule.js";
 
 const NOW = Date.parse("2026-11-10T02:00:00Z");
@@ -89,7 +90,7 @@ function harness(value = fixture(), { accountId = "123456", status = 200, now = 
 const ajv = new Ajv2020({ strict: true });
 addFormats(ajv);
 const validate = ajv.compile(
-  JSON.parse(readFileSync(new URL("../../../contract/schema/schedule.week.schema.json", import.meta.url))),
+  JSON.parse(readFileSync(resolveContractPath("schema", "schedule.week.schema.json"), "utf8")),
 );
 
 test("default current week uses response calendar and one HTTPS request with account proof", async () => {

@@ -1,8 +1,0 @@
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "elecon.params.directory.phones",
-  "title": "电话黄页参数",
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {}
-}

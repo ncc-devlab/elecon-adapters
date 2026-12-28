@@ -1,7 +1,7 @@
 /*! Copyright 2026 elecon contributors. SPDX-License-Identifier: MPL-2.0 */
 // Public client wire constants, not an IM token, password or device identifier.
 // Independently implemented from the request protocol recorded in research/.
-import { md5 } from "../../xidian/src/md5.js";
+import { md5Hex as md5 } from "elecon:crypto";
 
 const endpoint = "https://useryd.chaoxing.com/apis/user/getUsers4C";
 const clientToken = "4faa8662c59590c6f43ae9fe5b002b42";

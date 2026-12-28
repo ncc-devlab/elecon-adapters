@@ -1,6 +1,7 @@
 /*! Copyright 2026 elecon contributors. SPDX-License-Identifier: MPL-2.0 */
-import { remoteId, serviceError } from "../../xidian/src/service_session.js";
+
 import { MOBILE } from "./account.js";
+import { remoteId, serviceError } from "./service_session.js";
 
 // Both QR submission verification and IM cards read the current account's
 // record for this activity. A checkout has its own independent record.

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { resolveContractPath, resolveStdlibModulePath } from "@elecon/cli";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { build } from "esbuild";
@@ -15,16 +16,18 @@ const compiled = await build({
   format: "esm",
   platform: "neutral",
   alias: {
-    "elecon:html": fileURLToPath(new URL("../../../client/assets/stdlib/html.bundle.js", import.meta.url)),
+    "elecon:html": resolveStdlibModulePath("html"),
+    "elecon:net": resolveStdlibModulePath("net"),
+    "elecon:crypto": resolveStdlibModulePath("crypto"),
   },
 });
-const { noticeList, NOTICES_URL } = await import(
+const { noticeList, NOTICES_URL, summarizeNotice } = await import(
   `data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text + "\n//# sourceURL=synthetic-notices.js").toString("base64")}`
 );
 const ajv = new Ajv2020({ strict: true });
 addFormats(ajv);
 const validate = ajv.compile(
-  JSON.parse(readFileSync(new URL("../../../contract/schema/notice.list.schema.json", import.meta.url))),
+  JSON.parse(readFileSync(resolveContractPath("schema", "notice.list.schema.json"), "utf8")),
 );
 function harness(data, { status = 200, location = null } = {}) {
   const calls = [];
@@ -211,4 +214,37 @@ test("malformed/rejected/oversized list never becomes empty success; no read sid
     await assert.rejects(noticeList(h.ctx, params), { code: "input_invalid_request" });
     assert.equal(h.calls.length, 0);
   }
+});
+test("summarizeNotice avoids mid-timestamp, mid-token, and mid-surrogate truncation while preserving full content", async () => {
+  const shortText = "课程通知：周三下午实验课照常进行。";
+  assert.equal(summarizeNotice(shortText, 240), shortText);
+
+  const multilinePrefix = "这是一条用于验证边界截断的合成通知正文。".repeat(11); // 209 chars
+  const multiline = `${multilinePrefix}\n开始时间：2026-12-09 17:00\n结束时间：2026-12-09 18:30`;
+  const multilineSummary = summarizeNotice(multiline, 240);
+  assert.ok(multilineSummary.length <= 240);
+  assert.equal(multilineSummary, `${multilinePrefix}…`);
+  assert.equal(multilineSummary.includes("2026-12-09 17"), false);
+
+  const inlinePrefix = "合成课程实验安排说明".repeat(22); // 220 chars
+  const inlineWithTimestamp = `${inlinePrefix}，开始时间：2026-12-09 17:00，结束时间：2026-12-09 18:30`;
+  const inlineSummary = summarizeNotice(inlineWithTimestamp, 240);
+  assert.ok(inlineSummary.length <= 240);
+  assert.equal(inlineSummary, `${inlinePrefix}…`);
+
+  const unbroken = `${"合".repeat(235)}2026-12-09T17:00:00Z`;
+  const unbrokenSummary = summarizeNotice(unbroken, 240);
+  assert.equal(unbrokenSummary, `${"合".repeat(235)}…`);
+
+  const emojiEdge = `${"合".repeat(238)}📌后续说明`;
+  const emojiSummary = summarizeNotice(emojiEdge, 240);
+  assert.ok(emojiSummary.length <= 240);
+  assert.equal(emojiSummary.endsWith("…"), true);
+  assert.equal(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(emojiSummary), false);
+
+  const h = harness(envelope([row("long", { content: multiline })]));
+  const result = await noticeList(h.ctx);
+  assert.equal(validate(result), true, JSON.stringify(validate.errors));
+  assert.equal(result.items[0].content, multiline);
+  assert.equal(result.items[0].summary, `${multilinePrefix}…`);
 });

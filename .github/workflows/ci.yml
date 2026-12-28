@@ -1,7 +1,7 @@
-name: adapters-ci
+name: community-adapters-ci
 
-# 静态闸门：SDK 类型、manifest/网络/能力策略、打包文件图与社区包回归。
-# 不签名、不持有发布密钥；签名产物在维护者本地或受保护的发版任务中生成。
+# 社区包静态闸门：通过官方精炼 @elecon/cli 静态校验全部包清单/权限/分块，并运行离线合成测试。
+# CI 不持有发布者私钥；签名产物由维护者在离线/受保护环境生成。
 on:
   pull_request:
   push:
@@ -21,5 +21,5 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Check
+      - name: Check all community adapters & run unit tests
         run: npm run check

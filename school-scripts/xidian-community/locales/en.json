@@ -1,0 +1,4 @@
+{
+  "account.pids.name": "Xidian Community Identity (pIDS)",
+  "account.pids.instructions": "Uses your signed-in Xidian IDS session to generate a one-time TLSNotary anonymous student proof for a 90-day community ticket (passwords and campus cookies stay redacted locally)."
+}

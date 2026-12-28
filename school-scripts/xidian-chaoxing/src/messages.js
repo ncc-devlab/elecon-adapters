@@ -1,11 +1,11 @@
 /*! Copyright 2026 elecon contributors. SPDX-License-Identifier: MPL-2.0 */
 // Protocol facts: Quasar-core chaoxing/types/im/proto; independently authored
 // finite-window implementation, without the reference Go client or its codegen.
-import { requireParams, serviceError } from "../../xidian/src/service_session.js";
 import { clientIdentity } from "./client_identity.js";
 import { chaoxingImClient } from "./im_session.js";
 import { messageContent } from "./message_content.js";
 import { decode, encode, one, str, sub } from "./protobuf.js";
+import { requireParams, serviceError } from "./service_session.js";
 
 const SOCKET = "wss://im-api-wechat-vip6.easemob.com/websocket";
 const packet = (command, payload) =>
@@ -85,6 +85,7 @@ export function incoming(bytes) {
     const conversationId = str(decode(queue), 2);
     if (!conversationId) throw serviceError();
     const content = messageContent(body);
+    delete content._commandDetail;
     let activityId;
     for (const ext of body.get(5) ?? []) {
       const kv = decode(ext);
@@ -110,11 +111,21 @@ export function incoming(bytes) {
       typeof timestamp === "bigint" && timestamp > 0n && timestamp <= 8640000000000000n
         ? new Date(Number(timestamp))
         : null;
+    const rawBodyFrom = str(sub(body, 2), 2);
+    const rawMetaFrom = str(sub(meta, 2), 2);
+    const isDecimal = (value) => typeof value === "string" && /^[1-9][0-9]{0,39}$/.test(value);
+    const nonSentinel = (value) =>
+      typeof value === "string" && value.length > 0 && value.toLowerCase() !== "admin" ? value : "";
+    const senderId =
+      (isDecimal(rawBodyFrom) ? rawBodyFrom : "") ||
+      (isDecimal(rawMetaFrom) ? rawMetaFrom : "") ||
+      nonSentinel(rawBodyFrom) ||
+      nonSentinel(rawMetaFrom);
     items.push({
       id: id.toString(),
       conversationId,
       ...content,
-      ...(str(sub(body, 2), 2) ? { senderId: str(sub(body, 2), 2) } : {}),
+      ...(senderId ? { senderId } : {}),
       ...(date ? { sentAt: date.toISOString() } : {}),
       ...(activityId ? { activityId } : {}),
     });

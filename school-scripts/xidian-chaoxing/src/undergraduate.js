@@ -1,14 +1,14 @@
 /*! Copyright 2026 elecon contributors. SPDX-License-Identifier: MPL-2.0 */
 
-import { createCapabilities, createHandlers } from "./index.js";
+import { createChaoxingAdapter } from "./adapter.js";
 
-const loadDataJobs = () => import("./data_jobs.js");
-const loadSchedule = () => import("./schedule.js");
-
-export const handlers = createHandlers();
-
-export const capabilities = {
-  "query.prefetch": async (ctx, request) => (await loadDataJobs()).queryPrefetch(ctx, request),
-  "schedule.week": async (ctx, params = {}) => (await loadSchedule()).scheduleWeek(ctx, params),
-  ...createCapabilities(),
-};
+export default createChaoxingAdapter("undergraduate", {
+  "query.prefetch": {
+    run: async (ctx, request) => (await import("./data_jobs.js")).queryPrefetch(ctx, request),
+  },
+  "schedule.week": {
+    session: { accountId: "chaoxing", sessionId: "web" },
+    cache: { ttlSeconds: 300, preload: false },
+    run: async (ctx, params) => (await import("./schedule.js")).scheduleWeek(ctx, params),
+  },
+});

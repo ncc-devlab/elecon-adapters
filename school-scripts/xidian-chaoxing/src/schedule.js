@@ -3,9 +3,9 @@
 // xyt.learning's schedule card uses this Chaoxing endpoint. Independent
 // implementation of documented protocol facts; no portal/GPL code is bundled.
 
-import { md5 } from "../../xidian/src/md5.js";
-import { remoteId, requireParams, serviceClient, serviceError } from "../../xidian/src/service_session.js";
+import { md5Hex as md5 } from "elecon:crypto";
 import { ORIGINS } from "./account.js";
+import { remoteId, requireParams, serviceClient, serviceError } from "./service_session.js";
 
 const ORIGIN = "https://kb.chaoxing.com";
 const DAY = 86400000;

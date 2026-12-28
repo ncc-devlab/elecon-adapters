@@ -1,7 +1,7 @@
 /*! Copyright 2026 elecon contributors. SPDX-License-Identifier: MPL-2.0 */
 // Minimal bounded protobuf wire codec. uint64 values always remain BigInt;
 // business IDs become decimal strings only after decoding. No generated code.
-import { serviceError } from "../../xidian/src/service_session.js";
+import { serviceError } from "./service_session.js";
 export const utf8 = (text) => Uint8Array.from(unescape(encodeURIComponent(text)), (c) => c.charCodeAt(0));
 export const text = (bytes) =>
   decodeURIComponent(escape(Array.from(bytes, (b) => String.fromCharCode(b)).join("")));

@@ -1,0 +1,4 @@
+{
+  "account.vpn.name": "Xidian Campus VPN (aTrust)",
+  "account.vpn.instructions": "Opens the official campus VPN login page only when direct campus/VPN access is unavailable and you tap to authorize. Session state and device fingerprint stay local to this Profile with silent renewal."
+}

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { resolveContractPath } from "@elecon/cli";
+import { dataObjects } from "@elecon/cli/testing-data";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
-import { dataObjects } from "../../test-support/data.mjs";
 import { ACCOUNT_URL } from "../src/account.js";
 import {
   messagesConversations,
@@ -13,13 +14,14 @@ import {
   messagesSend,
 } from "../src/chat.js";
 import { activityWebRef, messagesOpen } from "../src/message_web.js";
+import { incoming } from "../src/messages.js";
 import { decode, encode, one, str, sub } from "../src/protobuf.js";
 
 const ajv = new Ajv2020({ strict: true, addUsedSchema: false });
 addFormats(ajv);
 function valid(cap, data) {
   const validator = ajv.compile(
-    JSON.parse(readFileSync(new URL(`../../../contract/schema/${cap}.schema.json`, import.meta.url))),
+    JSON.parse(readFileSync(resolveContractPath("schema", `${cap}.schema.json`), "utf8")),
   );
   assert.equal(validator(data), true, JSON.stringify(validator.errors));
 }
@@ -186,6 +188,7 @@ function harness({
       else if (path.endsWith("/admin")) body = { data: admins };
       else if (path.endsWith("/users") && path.includes("/chatgroups/")) body = { data: members };
       else if (new URL(url).hostname === "photo.chaoxing.com" || path.includes("/chatfiles/")) {
+        if (typeof image === "function") return image(url, init);
         return {
           ok: true,
           status: 200,
@@ -396,7 +399,7 @@ test("text refresh retains member samples without renewing their original age", 
   assert.equal(refreshed.fetchedAt, new Date(clock).toISOString());
 });
 test("recent conversation evidence orders content first without treating unknown groups as empty", async () => {
-  const channel = (id, time, type = "txt", to = id) => ({
+  const channel = (id, time, type = "txt", to = id, msg = "Synthetic preview") => ({
     session_to: id,
     session_type: "groupchat",
     unread_num: 123,
@@ -404,7 +407,7 @@ test("recent conversation evidence orders content first without treating unknown
       timestamp: time,
       payload: JSON.stringify({
         to,
-        bodies: [{ type, msg: "SECRET_PREVIEW" }],
+        bodies: [type === "txt" ? { type, msg } : { type }],
       }),
     },
   });
@@ -415,27 +418,42 @@ test("recent conversation evidence orders content first without treating unknown
       { groupid: "300", groupname: "Recent content" },
       { groupid: "400", groupname: "Only command" },
       { groupid: "500", groupname: "Wrong target" },
+      { groupid: "600", groupname: "Image content" },
     ],
     channels: {
       channel_infos: [
-        channel("200", 1800000000000),
-        channel("300", "1800000000100"),
+        channel("200", 1800000000000, "txt", "200", "Earlier\nnotice"),
+        channel("300", "1800000000100", "txt", "300", "Latest   homework   reminder"),
         channel("400", 1800000000200, "cmd"),
-        channel("500", 1800000000300, "txt", "999"),
-        channel("999", 1800000000400),
+        channel("500", 1800000000300, "txt", "999", "Wrong target preview"),
+        channel("600", 1800000000050, "img"),
+        channel("999", 1800000000400, "txt", "999", "Stranger preview"),
       ],
     },
   });
+  const directDirectory = await messagesConversations(h.ctx, { accountId: "123456" });
+  valid("messages.conversations", directDirectory);
+  assert.equal(
+    directDirectory.items.find((row) => row.conversationId === "300").lastMessagePreview,
+    "Latest homework reminder",
+  );
+  assert.equal(
+    directDirectory.items.find((row) => row.conversationId === "600").lastMessagePreview,
+    "[图片]",
+  );
   const result = await completeConversations(h.ctx, { accountId: "123456" });
   valid("messages.conversations", result);
   const recent = result.items.find((row) => row.conversationId === "300");
   assert.equal(recent.hasContent, true);
   assert.equal(recent.lastMessageAt, new Date(1800000000100).toISOString());
-  for (const row of result.items.filter((row) => !["200", "300"].includes(row.conversationId))) {
+  assert.equal(recent.lastMessagePreview, "Latest homework reminder");
+  for (const row of result.items.filter((row) => !["200", "300", "600"].includes(row.conversationId))) {
     assert.equal(row.hasContent, undefined);
     assert.equal(row.lastMessageAt, undefined);
+    assert.equal(row.lastMessagePreview, undefined);
   }
-  assert.ok(!JSON.stringify(result).includes("SECRET_PREVIEW"));
+  assert.ok(!JSON.stringify(result).includes("Wrong target preview"));
+  assert.ok(!JSON.stringify(result).includes("Stranger preview"));
   assert.ok(!JSON.stringify(result).includes("unread"));
   assert.equal(h.calls.filter(({ url }) => url.endsWith("messageroaming")).length, 0);
 });
@@ -510,7 +528,7 @@ test("directory defers optional names and recent metadata to bounded enrichment"
   const result = await messagesConversations(h.ctx, { accountId: "123456" });
   assert.equal(result.items.length, 121);
   assert.equal(h.calls.filter(({ url }) => url.includes("/chatgroups/")).length, 0);
-  assert.equal(h.calls.filter(({ url }) => url.includes("user_channels/list")).length, 0);
+  assert.equal(h.calls.filter(({ url }) => url.includes("user_channels/list")).length, 1);
   assert.ok(h.calls.length < 40);
   assert.ok(h.calls.every(({ url }) => !url.includes("messageroaming")));
   await messagesEnrich(h.ctx, {
@@ -522,10 +540,10 @@ test("directory defers optional names and recent metadata to bounded enrichment"
   const detailCalls = h.calls.filter(({ url }) => /\/chatgroups\/[0-9,]+\?/.test(url));
   assert.equal(detailCalls.length, 1);
   assert.equal(new URL(detailCalls[0].url).pathname.split("/").at(-1).split(",").length, 8);
-  assert.equal(h.calls.filter(({ url }) => url.includes("user_channels/list")).length, 1);
+  assert.equal(h.calls.filter(({ url }) => url.includes("user_channels/list")).length, 2);
   const cycle = harness({ channels: { channel_infos: [], cursor: "same" } });
   await messagesConversations(cycle.ctx, { accountId: "123456" });
-  assert.equal(cycle.calls.filter(({ url }) => url.includes("user_channels/list")).length, 0);
+  assert.equal(cycle.calls.filter(({ url }) => url.includes("user_channels/list")).length, 1);
 });
 
 test("independent membership requests start before either response completes", {
@@ -609,7 +627,9 @@ test("history keeps uint64 cursor exact, deduplicates messages and filters recei
   assert.equal(result.items.length, 2);
   assert.equal(result.items[0].direction, "outgoing");
   assert.equal(result.items[0].senderLabel, "Synthetic sender");
-  assert.equal(result.items[1].kind, "homework");
+  assert.equal(result.items[1].kind, "command");
+  assert.equal(result.items[1].commandLabel, "作业");
+  assert.ok(result.items[1].webRef.startsWith("cmd:homework:"));
   assert.ok(result.items[1].text.includes("Synthetic homework"));
   assert.ok(!JSON.stringify(result).includes("secret.invalid"));
   assert.match(
@@ -834,8 +854,9 @@ test("activity and command are explicit inert types; commands never expose wire 
   valid("messages.history", result);
   assert.deepEqual(
     result.items.map((i) => i.kind),
-    ["activity", "command"],
+    ["command", "command"],
   );
+  assert.equal(result.items[0].commandLabel, "课堂活动");
   assert.equal(result.items[1].text, "[指令消息]");
   assert.equal(JSON.stringify(result).includes("SYNTHETIC_EXECUTE_ACTION"), false);
 });
@@ -1068,27 +1089,41 @@ test("custom recall requires the service action and target in this conversation"
   assert.equal(h.calls.filter(({ url }) => url.endsWith("messageroaming")).length, 1);
 });
 
-test("a location check-in opens the official activity page with current target cookies only", async () => {
+test("a location check-in opens the signed local command view first and optionally opens official page with scoped cookies", async () => {
   const url =
     "https://mobilelearn.chaoxing.com/newsign/preSign?courseId=1&classId=2&activePrimaryId=3&ignored=secret";
   const course = { atype: 2, aid: "3", title: "位置签到", msgStatus: 0, url };
   const attachment = { attachmentType: 15, att_chat_course: course };
   const h = harness({ history: { data: { msgs: [encoded(message({ attachment }))], is_last: true } } });
-  const places = new Map();
-  h.ctx.storage = { open: () => places };
-  let reply = { status: "closed" };
+  const stores = new Map();
+  const caches = new Map();
+  h.ctx.storage = {
+    open: (dataset) => {
+      if (!stores.has(dataset)) stores.set(dataset, new Map());
+      return stores.get(dataset);
+    },
+  };
+  h.ctx.cache = {
+    open: (dataset) => {
+      if (!caches.has(dataset)) caches.set(dataset, new Map());
+      return caches.get(dataset);
+    },
+  };
+  let assetReply = { status: "closed", value: null };
+  let webReply = { status: "closed", value: null };
   const calls = [];
   h.ctx.browser = {
     setCookies: async (url, cookies) => calls.push({ url, cookies }),
     interact: async (options) => {
       calls.push(options);
-      return reply;
+      return options.asset ? assetReply : webReply;
     },
   };
   const result = await messagesHistory(h.ctx, target);
   const [item] = result.items;
   assert.equal(item.kind, "command");
-  assert.equal(item.webRef, "1:2:3");
+  assert.equal(item.commandLabel, "课堂签到");
+  assert.equal(item.webRef, "sign:1:2:3");
   assert.equal(calls.length, 0);
   assert.equal(JSON.stringify(result).includes("secret"), false);
   const params = { ...target, messageId: item.id, webRef: item.webRef };
@@ -1097,31 +1132,347 @@ test("a location check-in opens the official activity page with current target c
   });
   await assert.rejects(messagesOpen(h.ctx, { ...params, webRef: url }), { code: "input_invalid_request" });
   assert.equal(calls.length, 0);
+
+  // Closing the local asset view does not open the official page or touch cookies.
   assert.deepEqual(await messagesOpen(h.ctx, params), { status: "closed" });
-  assert.equal(calls.length, 2);
-  assert.equal(calls[0].cookies[0].value, "SYNTHETIC_COOKIE");
-  assert.equal(calls[0].cookies[0].domain, undefined);
-  assert.equal(calls[0].url, calls[1].url);
-  assert.deepEqual(calls[1].origins, ["https://mobilelearn.chaoxing.com"]);
-  assert.equal(calls[1].url.includes("ignored"), false);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].asset, "assets/command_view.html");
+  assert.equal(calls[0].args[0].actions[0].id, "open_web");
+
+  // Explicitly choosing "open_web" in the asset view navigates to the official page with scoped cookies.
+  assetReply = { status: "completed", value: { action: "open_web" } };
+  webReply = { status: "closed", value: null };
+  assert.deepEqual(await messagesOpen(h.ctx, params), { status: "closed" });
+  const cookieCall = calls.find((c) => c.cookies);
+  const webCall = calls.at(-1);
+  assert.equal(cookieCall.cookies[0].value, "SYNTHETIC_COOKIE");
+  assert.equal(cookieCall.cookies[0].domain, undefined);
+  assert.equal(cookieCall.url, webCall.url);
+  assert.deepEqual(webCall.origins, ["https://mobilelearn.chaoxing.com"]);
+  assert.equal(webCall.url.includes("ignored"), false);
+
+  // Backward compatibility: legacy `1:2:3` webRef archived earlier still opens cleanly.
   const place = { label: "Test", latitude: 34, longitude: 108 };
-  reply = { status: "completed", value: place };
-  await messagesOpen(h.ctx, params);
-  reply = { status: "timedOut", value: null };
+  webReply = { status: "completed", value: place };
+  await messagesOpen(h.ctx, { ...params, webRef: "1:2:3" });
+  assert.deepEqual(stores.get("checkin-preferences")?.get("savedPlaces"), [
+    {
+      label: "Test",
+      address: "Test",
+      latitude: 34,
+      longitude: 108,
+      coordSystem: "bd09",
+      source: "map",
+    },
+  ]);
+  webReply = { status: "timedOut", value: null };
   await messagesOpen(h.ctx, params);
   assert.deepEqual(calls.at(-1).args, ["3", place]);
-  reply = { status: "completed", value: { ...place, latitude: 91 } };
+  webReply = { status: "completed", value: { ...place, latitude: 91 } };
   await assert.rejects(messagesOpen(h.ctx, params), { code: "input_invalid_request" });
-  assert.equal(places.size, 1);
-  reply = { status: "completed", value: "delete" };
+  assert.equal(stores.get("checkin-preferences")?.get("savedPlaces")?.length, 1);
+  webReply = { status: "completed", value: "delete" };
   await messagesOpen(h.ctx, params);
-  assert.equal(places.size, 0);
+  assert.equal(stores.get("checkin-preferences")?.has("savedPlaces"), false);
   for (const changed of [
     url.replace(".chaoxing.com", ".invalid"),
     url + "&classId=9",
     url.replace("Id=3", "Id=4"),
   ])
     assert.equal(activityWebRef({ ...attachment, att_chat_course: { ...course, url: changed } }), null);
+  assert.equal(
+    activityWebRef({
+      attachmentType: 15,
+      att_chat_course: {
+        atype: 2,
+        aid: "3",
+        url: "https://mobilelearn.chaoxing.com/sign/preSign?activeId=3&general=0&ls=1",
+      },
+    }),
+    "sign-legacy:3",
+  );
+});
+
+test("expanded IM attachments and CMD actions produce script-defined commandLabel and open asset WebView", async () => {
+  const msgNotice = message({
+    id: 301n,
+    attachment: {
+      attachmentType: 8,
+      att_notice: {
+        title: "实验报告截止提醒",
+        content: "请于周五前提交实验三报告。",
+        tag: "homework",
+        shareUrl: "https://mooc1.chaoxing.com/work/doHomeWorkNew?workId=99",
+      },
+    },
+  });
+  const msgTopic = message({
+    id: 302n,
+    attachment: {
+      attachmentType: 1,
+      att_topic: {
+        title: "第三章讨论",
+        content: "请谈谈缓存一致性协议。",
+        att_group: { name: "体系结构" },
+        pcUrl: "https://mobilelearn.chaoxing.com/widget/discuss/proxyPcDiscuss?id=12",
+      },
+    },
+  });
+  const msgFile = message({
+    id: 303n,
+    attachment: {
+      attachmentType: 18,
+      att_clouddisk: { name: "课件.pdf", size: 204800, suffix: "pdf" },
+    },
+  });
+  const msgWebNotice = message({
+    id: 304n,
+    attachment: {
+      attachmentType: 25,
+      att_web: {
+        type: 1,
+        title: "期中考试安排",
+        content: "下周三 14:00 闭卷考试。",
+        url: "https://evil.invalid/phish",
+      },
+    },
+  });
+  const msgQuiz = message({
+    id: 305n,
+    attachment: {
+      attachmentType: 34,
+      att_course_ceyan: { title: "第五周随堂测验", url: "https://mobilelearn.chaoxing.com/quiz?id=5" },
+    },
+  });
+  const msgSchedule = message({
+    id: 306n,
+    attachment: {
+      attachmentType: 45,
+      att_schedule: { title: "提交课程设计", content: "提交 PDF 与源码", donestate: 0 },
+    },
+  });
+  const msgSilentCmd = encode([
+    [1, 307n],
+    [2, encode([[2, "admin"]])],
+    [3, encode([[2, target.conversationId]])],
+    [4, 1800000000007n],
+    [5, 1],
+    [
+      6,
+      encode([
+        [1, 2],
+        [2, encode([[2, "456780"]])],
+        [3, encode([[2, target.conversationId]])],
+        [
+          4,
+          encode([
+            [1, 6],
+            [10, "silentTalk"],
+          ]),
+        ],
+        [
+          5,
+          encode([
+            [1, "silent"],
+            [2, 7],
+            [6, "1"],
+          ]),
+        ],
+      ]),
+    ],
+  ]);
+  const msgHintCmd = encode([
+    [1, 308n],
+    [2, encode([[2, "admin"]])],
+    [3, encode([[2, target.conversationId]])],
+    [4, 1800000000008n],
+    [5, 1],
+    [
+      6,
+      encode([
+        [1, 2],
+        [2, encode([[2, "456780"]])],
+        [3, encode([[2, target.conversationId]])],
+        [
+          4,
+          encode([
+            [1, 6],
+            [10, "CMD_MESSAGE_HINT"],
+          ]),
+        ],
+        [
+          5,
+          encode([
+            [1, "hint"],
+            [2, 7],
+            [6, "欢迎加入合成课程群"],
+          ]),
+        ],
+      ]),
+    ],
+  ]);
+
+  const msgCourseHomework = message({
+    id: 309n,
+    text: "[作业]",
+    attachment: {
+      attachmentType: 15,
+      att_chat_course: {
+        title: "第 6 章 CMOS 习题",
+        courseInfo: { coursename: "数字集成电路" },
+      },
+    },
+  });
+
+  const msgPureServerCmd = encode([
+    [1, 310n],
+    [2, encode([[2, "admin"]])],
+    [3, encode([[2, target.conversationId]])],
+    [4, 1800000000010n],
+    [5, 1],
+    [
+      6,
+      encode([
+        [1, 2],
+        [2, encode([[2, "admin"]])],
+        [3, encode([[2, target.conversationId]])],
+        [
+          4,
+          encode([
+            [1, 6],
+            [10, "CMD_MESSAGE_HINT"],
+          ]),
+        ],
+        [
+          5,
+          encode([
+            [1, "hint"],
+            [2, 7],
+            [6, "系统维护提示"],
+          ]),
+        ],
+      ]),
+    ],
+  ]);
+
+  const h = harness({
+    history: {
+      data: {
+        msgs: [
+          msgNotice,
+          msgTopic,
+          msgFile,
+          msgWebNotice,
+          msgQuiz,
+          msgSchedule,
+          msgSilentCmd,
+          msgHintCmd,
+          msgCourseHomework,
+          msgPureServerCmd,
+        ].map(encoded),
+        is_last: true,
+      },
+    },
+  });
+  const caches = new Map();
+  const keyPattern = /^[A-Za-z0-9._-]{1,128}$/;
+  h.ctx.cache = {
+    open: (dataset) => {
+      if (!caches.has(dataset)) caches.set(dataset, new Map());
+      const store = caches.get(dataset);
+      const checkKey = (key) => {
+        if (typeof key !== "string" || !keyPattern.test(key)) {
+          throw Object.assign(new Error("data_invalid_request"), { code: "data_invalid_request" });
+        }
+      };
+      return {
+        get: async (key) => {
+          checkKey(key);
+          return store.get(key) ?? null;
+        },
+        set: async (key, value) => {
+          checkKey(key);
+          store.set(key, structuredClone(value));
+        },
+        delete: async (key) => {
+          checkKey(key);
+          store.delete(key);
+        },
+      };
+    },
+  };
+  const interactCalls = [];
+  let assetReply = { status: "closed", value: null };
+  h.ctx.browser = {
+    setCookies: async (url, cookies) => interactCalls.push({ url, cookies }),
+    interact: async (options) => {
+      interactCalls.push(options);
+      return options.asset ? assetReply : { status: "closed", value: null };
+    },
+  };
+
+  const result = await messagesHistory(h.ctx, target);
+  valid("messages.history", result);
+  assert.deepEqual(
+    result.items.map((item) => [item.id, item.kind, item.commandLabel]),
+    [
+      ["301", "command", "作业"],
+      ["302", "command", "话题讨论"],
+      ["303", "command", "云盘文件"],
+      ["304", "command", "群公告"],
+      ["305", "command", "随堂测验"],
+      ["306", "command", "待办事项"],
+      ["307", "command", "群禁言"],
+      ["308", "command", "群提示"],
+      ["309", "command", "作业"],
+      ["310", "command", "群提示"],
+    ],
+  );
+  // meta.from="admin" with real numeric body.from resolves real actor & display name.
+  const silentCmdItem = result.items.find((i) => i.id === "307");
+  assert.equal(silentCmdItem.senderId, "456780");
+  assert.equal(silentCmdItem.senderLabel, "Synthetic peer");
+  const hintCmdItem = result.items.find((i) => i.id === "308");
+  assert.equal(hintCmdItem.senderId, "456780");
+  assert.equal(hintCmdItem.senderLabel, "Synthetic peer");
+  // Pure server command (both meta.from and body.from are "admin") omits senderId completely.
+  const pureServerItem = result.items.find((i) => i.id === "310");
+  assert.equal(pureServerItem.senderId, undefined);
+  assert.equal(pureServerItem.senderLabel, undefined);
+  assert.equal(
+    result.items.some((i) => i.senderId === "admin"),
+    false,
+  );
+  assert.equal(result.items.find((i) => i.id === "309").text, "第 6 章 CMOS 习题\n数字集成电路");
+  // Non-sign commands must not trigger attendance queries.
+  assert.equal(h.calls.filter(({ url }) => url.includes("getAttendInfo")).length, 0);
+  assert.equal(JSON.stringify(result).includes("evil.invalid"), false);
+  assert.equal(JSON.stringify(result).includes("_commandDetail"), false);
+
+  // Opening a notice with an untrusted URL shows only the local custom view with no open_web action.
+  const webNoticeItem = result.items.find((i) => i.id === "304");
+  assert.deepEqual(
+    await messagesOpen(h.ctx, { ...target, messageId: webNoticeItem.id, webRef: webNoticeItem.webRef }),
+    { status: "closed" },
+  );
+  assert.equal(interactCalls.length, 1);
+  assert.equal(interactCalls[0].asset, "assets/command_view.html");
+  assert.equal(interactCalls[0].args[0].title, "期中考试安排");
+  assert.deepEqual(interactCalls[0].args[0].actions, []);
+
+  // Opening homework with a trusted chaoxing URL offers open_web and navigates only when confirmed.
+  const hwItem = result.items.find((i) => i.id === "301");
+  assetReply = { status: "completed", value: { action: "open_web" } };
+  assert.deepEqual(await messagesOpen(h.ctx, { ...target, messageId: hwItem.id, webRef: hwItem.webRef }), {
+    status: "closed",
+  });
+  assert.equal(interactCalls.at(-1).url, "https://mooc1.chaoxing.com/work/doHomeWorkNew?workId=99");
+  assert.deepEqual(interactCalls.at(-1).origins, ["https://mooc1.chaoxing.com"]);
+
+  // Cross-message webRef spoofing is rejected.
+  await assert.rejects(messagesOpen(h.ctx, { ...target, messageId: "302", webRef: hwItem.webRef }), {
+    code: "input_invalid_request",
+  });
 });
 
 function attendanceMessage(messageId, aid, atype = 2) {
@@ -1236,7 +1587,7 @@ test("image uses service cursors, rechecks message scope and returns only origin
     [image(path), encoded(message({ id: 23n, type: 6, recalled: id }))],
     [encoded(message({ id, content: 1, to: "123", media: [[7, path]] }))],
     [image(path.replace("a1.easemob.com", "evil.invalid"))],
-    [image(path, 1048577)],
+    [image(path, 2621441)],
     [encoded(message({ id }))],
   ]) {
     const bad = harness({ history: page(msgs), image: bytes });
@@ -1245,4 +1596,173 @@ test("image uses service cursors, rechecks message scope and returns only origin
   }
   const invalid = harness({ history: page([image(path)]), image: new Uint8Array([1, 2, 3]) });
   await assert.rejects(messagesImage(invalid.ctx, args));
+});
+
+test("messages.image uses cached locator fast-path, thumbnail header/fallback, WebP and 2.5 MiB limit", async () => {
+  const path = "https://a1.easemob.com/cx-dev/cxstudy/chatfiles/00000000-0000-4000-8000-000000000002";
+  const secret = "synthetic-share-2";
+  const id = 9007199254740994n;
+  const args = { ...target, messageId: id.toString() };
+  const pngBytes = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    "base64",
+  );
+  // Minimal valid RIFF....WEBP header payload (synthetic test fixture).
+  const webpBytes = Uint8Array.from([
+    0x52, 0x49, 0x46, 0x46, 0x1a, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x4c, 0x0d,
+    0x00, 0x00, 0x00, 0x2f, 0x00, 0x00, 0x00, 0x10, 0x07, 0x10, 0x11, 0x11, 0x88, 0x88, 0xfe, 0x07, 0x00,
+  ]);
+  const makeImageMsg = (msgId, size = pngBytes.length) =>
+    encoded(
+      message({
+        id: msgId,
+        content: 1,
+        media: [
+          [7, path],
+          [8, secret],
+          [9, size],
+        ],
+      }),
+    );
+
+  // 1. messages.history populates image_locators cache; messages.image uses 1-request fast path with thumbnail header.
+  const h = harness({
+    history: { data: { msgs: [makeImageMsg(id, webpBytes.length)], is_last: true } },
+    image: (_url, init) => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      arrayBuffer: async () => (init.headers.thumbnail === "true" ? webpBytes : pngBytes),
+    }),
+  });
+  await messagesHistory(h.ctx, target);
+  const roamingBefore = h.calls.filter((c) => c.url.endsWith("messageroaming")).length;
+  const thumbResult = await messagesImage(h.ctx, { ...args, variant: "thumbnail" });
+  valid("messages.image", thumbResult);
+  assert.equal(thumbResult.mimeType, "image/webp");
+  assert.equal(thumbResult.base64, Buffer.from(webpBytes).toString("base64"));
+  // Zero extra roaming calls thanks to cached locator!
+  assert.equal(h.calls.filter((c) => c.url.endsWith("messageroaming")).length, roamingBefore);
+  const thumbCall = h.calls.at(-1);
+  assert.equal(thumbCall.init.headers.thumbnail, "true");
+  assert.equal(thumbCall.init.headers["share-secret"], secret);
+
+  // Original variant omits thumbnail header and still hits cached locator.
+  const origResult = await messagesImage(h.ctx, { ...args, variant: "original" });
+  valid("messages.image", origResult);
+  assert.equal(origResult.mimeType, "image/png");
+  assert.equal(h.calls.filter((c) => c.url.endsWith("messageroaming")).length, roamingBefore);
+  assert.equal(h.calls.at(-1).init.headers.thumbnail, undefined);
+
+  // Recalling the image in history evicts its cached locator.
+  const recallHistory = harness({
+    history: {
+      data: {
+        msgs: [makeImageMsg(id, webpBytes.length)],
+        is_last: true,
+      },
+    },
+    image: pngBytes,
+  });
+  await messagesHistory(recallHistory.ctx, target);
+  const recallCache = recallHistory.ctx.cache.open("image_locators");
+  assert.ok((await recallCache.get("123456_group_789012"))?.[id.toString()]);
+  // Now simulate a refresh containing a recall tombstone for id.
+  const recallOnly = harness({
+    history: {
+      data: {
+        msgs: [encoded(message({ id: 23n, type: 6, recalled: id }))],
+        is_last: true,
+      },
+    },
+    image: pngBytes,
+  });
+  recallOnly.ctx.cache = recallHistory.ctx.cache;
+  await messagesHistory(recallOnly.ctx, target);
+  assert.equal((await recallCache.get("123456_group_789012"))?.[id.toString()], undefined);
+
+  // Invalid variant is rejected.
+  await assert.rejects(messagesImage(h.ctx, { ...args, variant: "preview" }), {
+    code: "input_invalid_request",
+  });
+
+  // 2. Thumbnail 404 falls back cleanly to original download.
+  const fallback = harness({
+    history: { data: { msgs: [makeImageMsg(id, pngBytes.length)], is_last: true } },
+    image: (_url, init) => {
+      if (init.headers.thumbnail === "true") {
+        return {
+          ok: false,
+          status: 404,
+          headers: { get: () => null },
+          arrayBuffer: async () => new Uint8Array(),
+        };
+      }
+      return { ok: true, status: 200, headers: { get: () => null }, arrayBuffer: async () => pngBytes };
+    },
+  });
+  await messagesHistory(fallback.ctx, target);
+  const fallbackResult = await messagesImage(fallback.ctx, { ...args, variant: "thumbnail" });
+  valid("messages.image", fallbackResult);
+  assert.equal(fallbackResult.mimeType, "image/png");
+  const fileCalls = fallback.calls.filter((c) => c.url.includes("/chatfiles/"));
+  assert.equal(fileCalls.length, 2);
+  assert.equal(fileCalls[0].init.headers.thumbnail, "true");
+  assert.equal(fileCalls[1].init.headers.thumbnail, undefined);
+
+  // 3. > 1 MiB (< 2.5 MiB) image succeeds under updated 2.5 MiB limit.
+  const largeJpeg = new Uint8Array(1500000);
+  largeJpeg[0] = 0xff;
+  largeJpeg[1] = 0xd8;
+  largeJpeg[2] = 0xff;
+  const largeH = harness({
+    history: { data: { msgs: [makeImageMsg(id, largeJpeg.length)], is_last: true } },
+    image: largeJpeg,
+  });
+  await messagesHistory(largeH.ctx, target);
+  const largeResult = await messagesImage(largeH.ctx, { ...args, variant: "original" });
+  valid("messages.image", largeResult);
+  assert.equal(largeResult.mimeType, "image/jpeg");
+  assert.equal(Buffer.from(largeResult.base64, "base64").length, largeJpeg.length);
+});
+
+test("incoming websocket messages omit sentinel admin senderId", () => {
+  const queue = encode([[2, target.conversationId]]);
+  const makeBatch = (metaFrom, bodyFrom) =>
+    encode([
+      [8, 0],
+      [
+        9,
+        encode([
+          [
+            4,
+            encode([
+              [1, 9007199254740998n],
+              ...(metaFrom ? [[2, encode([[2, metaFrom]])]] : []),
+              [3, queue],
+              [4, 1800000000000n],
+              [
+                6,
+                encode([
+                  [1, 2],
+                  ...(bodyFrom ? [[2, encode([[2, bodyFrom]])]] : []),
+                  [
+                    4,
+                    encode([
+                      [1, 6],
+                      [10, "CMD_MESSAGE_HINT"],
+                    ]),
+                  ],
+                ]),
+              ],
+            ]),
+          ],
+        ]),
+      ],
+    ]);
+  const adminOnly = incoming(makeBatch("admin", "admin"));
+  assert.equal(adminOnly.items.length, 1);
+  assert.equal(adminOnly.items[0].senderId, undefined);
+  const withActor = incoming(makeBatch("admin", "456780"));
+  assert.equal(withActor.items[0].senderId, "456780");
 });

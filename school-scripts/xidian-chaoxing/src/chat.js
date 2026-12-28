@@ -2,15 +2,32 @@
 // ADR-061. Independently implemented from protocol facts in Quasar-core
 // 96f36b38a2b01b810a2b45d66f0364183a4b7b87 (endpoints and wire field numbers).
 // No Go implementation, generated protobuf code or dependency is included.
-import { remoteId, requireParams, serviceError } from "../../xidian/src/service_session.js";
+import { base64Decode } from "elecon:crypto";
 import { attended } from "./attendance_status.js";
 import { base64, conversationImages, mapConcurrent, optionalFailure } from "./avatars.js";
 import { chatContext, chatProbe } from "./chat_probe.js";
+import { chatEnrichmentDataset, imageLocatorsDataset } from "./datasets.js";
 import { chaoxingImClient } from "./im_session.js";
 import { messageContent } from "./message_content.js";
+import {
+  commandDetailBucketKey,
+  commandDetailsDataset,
+  mergeCommandDetailsBucket,
+  parseSignActivityId,
+} from "./message_web.js";
 import { incoming, loginPacket } from "./messages.js";
 import { profileRequestUrl } from "./profile_request.js";
 import { decode, encode, one, str, sub } from "./protobuf.js";
+import { remoteId, requireParams, serviceError } from "./service_session.js";
+
+export { chatEnrichmentDataset, imageLocatorsDataset };
+
+const MAX_IMAGE_BYTES = 2621440; // 2.5 MiB
+const CHATFILE_URL_PATTERN =
+  /^https?:\/\/(?:[a-z0-9-]+\.)*easemob\.com\/cx-dev\/cxstudy\/chatfiles\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i;
+const SHARE_SECRET_PATTERN = /^[!-~]{1,512}$/;
+const MAX_IMAGE_LOCATORS_PER_CONVERSATION = 200;
+const MAX_IMAGE_LOCATORS_BUCKET_BYTES = 48000;
 
 const REST = "https://a1-vip6.easemob.com/cx-dev/cxstudy/";
 const SOCKET = "wss://im-api-wechat-vip6.easemob.com/websocket";
@@ -91,7 +108,7 @@ function courseGroupName(description) {
 
 const enrichmentKey = (account, key) => `a${account.id}.${key.replace(":", ".")}`;
 async function enrichmentCache(ctx, account) {
-  const cache = ctx.cache.open("chat-enrichment");
+  const cache = chatEnrichmentDataset.open(ctx);
   const prefix = `a${account.id}.`;
   const values = {};
   let afterKey;
@@ -182,6 +199,79 @@ export async function sendPermission(ctx, account, conversation) {
   }
 }
 
+function extractChannelPreview(payload) {
+  const parts = [];
+  let attachmentKind = "";
+  try {
+    let rawAtt = payload?.ext?.attachment;
+    if (typeof rawAtt === "string" && rawAtt.length <= 32768) {
+      rawAtt = JSON.parse(rawAtt.replace(/("aid"\s*:\s*)([0-9]+)(?=\s*[,}])/g, '$1"$2"'));
+    }
+    if (rawAtt && typeof rawAtt === "object") {
+      for (const [key, label] of [
+        ["att_chat_course", "[活动]"],
+        ["att_notice", "[通知]"],
+        ["att_course_ceyan", "[测验]"],
+        ["att_topic", "[话题]"],
+        ["att_web", "[公告]"],
+        ["att_mission", "[任务]"],
+        ["att_course", "[课程]"],
+        ["att_homework", "[作业]"],
+        ["att_task", "[任务]"],
+        ["att_clouddisk", "[文件]"],
+        ["att_cloudDisk", "[文件]"],
+        ["att_schedule", "[待办]"],
+        ["att_course_discuss", "[讨论]"],
+        ["att_course_video", "[视频]"],
+        ["att_meeting", "[会议]"],
+        ["att_map_location", "[位置]"],
+        ["att_red_packet", "[红包]"],
+      ]) {
+        const value = rawAtt[key];
+        if (!value || typeof value !== "object") continue;
+        const resolvedLabel =
+          key === "att_notice" && value.tag === "homework"
+            ? "[作业]"
+            : key === "att_web" && Number(value.type) === 1
+              ? "[群公告]"
+              : key === "att_web"
+                ? "[网页]"
+                : label;
+        attachmentKind = resolvedLabel;
+        const title = bounded(
+          value.title || value.realTitle || value.name || value.courseName || value.content,
+          160,
+        )
+          .replace(/\s+/g, " ")
+          .trim();
+        if (title) parts.push(`${resolvedLabel} ${title}`);
+      }
+    }
+  } catch {
+    /* Optional malformed attachment cannot expose raw content. */
+  }
+  const typePlaceholders = {
+    img: "[图片]",
+    video: "[视频]",
+    audio: "[语音]",
+    loc: "[位置]",
+    file: "[文件]",
+    custom: "[消息]",
+  };
+  let fallback = attachmentKind;
+  for (const body of payload?.bodies ?? []) {
+    if (!body || typeof body !== "object") continue;
+    if (body.type === "txt" && typeof body.msg === "string") {
+      const cleaned = body.msg.replace(/\s+/g, " ").trim();
+      if (cleaned && !parts.includes(cleaned)) parts.push(cleaned);
+    } else if (!fallback && typePlaceholders[body.type]) {
+      fallback = typePlaceholders[body.type];
+    }
+  }
+  const summary = bounded(parts.join(" ").trim() || fallback, 200).trim();
+  return summary || undefined;
+}
+
 async function recentConversations(ctx, account, items, maxPages = 5) {
   const seen = new Set();
   let cursor = "";
@@ -217,6 +307,7 @@ async function recentConversations(ctx, account, items, maxPages = 5) {
           continue;
         // Only matching directory entries receive metadata, never new strangers.
         if (kind === "group" && payload.to !== undefined && payload.to !== row.conversationId) continue;
+        const preview = extractChannelPreview(payload);
         row.hasContent = true;
         const rawTime = meta.timestamp;
         if (
@@ -224,7 +315,14 @@ async function recentConversations(ctx, account, items, maxPages = 5) {
           (typeof rawTime === "string" && /^[0-9]{1,16}$/.test(rawTime))
         ) {
           const time = stamp(BigInt(rawTime));
-          if (time && (!row.lastMessageAt || time > row.lastMessageAt)) row.lastMessageAt = time;
+          if (time && (!row.lastMessageAt || time > row.lastMessageAt)) {
+            row.lastMessageAt = time;
+            if (preview) row.lastMessagePreview = preview;
+          } else if (preview && !row.lastMessagePreview && time === row.lastMessageAt) {
+            row.lastMessagePreview = preview;
+          }
+        } else if (preview && !row.lastMessagePreview && !row.lastMessageAt) {
+          row.lastMessagePreview = preview;
         }
       }
       const next = data.cursor;
@@ -399,17 +497,39 @@ export async function messagesConversations(ctx, params = {}) {
     }
   }
   if (!successful) throw serviceError();
-  // Membership is useful immediately. Optional names, recency and images are
-  // fetched by messages.enrich after the native directory is already usable.
-  const cached = await enrichmentCache(ctx, account);
+  // Pull one bounded roaming channels page (optional: true) so Home silent
+  // refreshes and directory loads immediately receive latest message previews
+  // and timestamps without per-group detail scans.
+  const [cached] = await Promise.all([
+    enrichmentCache(ctx, account),
+    recentConversations(ctx, account, items, 1),
+  ]);
   for (const [key, row] of items) {
-    const previous = cached[key]?.patch?.title;
+    const savedPatch = cached[key]?.patch;
+    const previous = savedPatch?.title;
     if (
       !namedGroup(row.title, row.conversationId) &&
       typeof previous === "string" &&
       namedGroup(previous, row.conversationId)
     )
       row.title = bounded(previous, 160);
+    if (savedPatch?.hasContent === true) {
+      row.hasContent = true;
+      const savedTime = savedPatch.lastMessageAt;
+      if (typeof savedTime === "string" && (!row.lastMessageAt || savedTime > row.lastMessageAt)) {
+        row.lastMessageAt = savedTime;
+        if (typeof savedPatch.lastMessagePreview === "string" && savedPatch.lastMessagePreview) {
+          row.lastMessagePreview = bounded(savedPatch.lastMessagePreview, 200);
+        }
+      } else if (
+        !row.lastMessagePreview &&
+        typeof savedPatch.lastMessagePreview === "string" &&
+        savedPatch.lastMessagePreview &&
+        (!row.lastMessageAt || savedTime === row.lastMessageAt)
+      ) {
+        row.lastMessagePreview = bounded(savedPatch.lastMessagePreview, 200);
+      }
+    }
   }
   return {
     ...identity(ctx, account),
@@ -422,15 +542,16 @@ export async function messagesConversations(ctx, params = {}) {
 export async function messagesEnrich(ctx, params = {}) {
   ctx = chatContext(ctx);
   requireParams(params, ["accountId", "items", "fields"]);
-  const allFields = ["title", "avatarImages", "hasContent", "lastMessageAt"];
+  const allFields = ["title", "avatarImages", "hasContent", "lastMessageAt", "lastMessagePreview"];
   const fields = params.fields === undefined ? allFields : params.fields;
   if (
     !Array.isArray(fields) ||
     !fields.length ||
-    fields.length > 4 ||
+    fields.length > 5 ||
     new Set(fields).size !== fields.length ||
     fields.some((field) => !allFields.includes(field)) ||
-    (fields.includes("lastMessageAt") && !fields.includes("hasContent"))
+    ((fields.includes("lastMessageAt") || fields.includes("lastMessagePreview")) &&
+      !fields.includes("hasContent"))
   )
     throw serviceError("input_invalid_request");
   const images = fields.includes("avatarImages");
@@ -472,7 +593,9 @@ export async function messagesEnrich(ctx, params = {}) {
     // the native page asks for images; course names need no member/profile scan.
     const [details] = await Promise.all([
       groupNames(ctx, account, pending),
-      fields.includes("hasContent") || fields.includes("lastMessageAt")
+      fields.includes("hasContent") ||
+      fields.includes("lastMessageAt") ||
+      fields.includes("lastMessagePreview")
         ? recentConversations(ctx, account, pending, 1)
         : Promise.resolve(),
     ]);
@@ -555,7 +678,7 @@ export async function messagesEnrich(ctx, params = {}) {
         ...(row.conversationKind === "group" && sample?.ids.length ? { sample } : {}),
       };
     }
-    const cache = ctx.cache.open("chat-enrichment");
+    const cache = chatEnrichmentDataset.open(ctx);
     for (const key of pending.keys()) await cache.set(enrichmentKey(account, key), cached[key]);
   }
   return {
@@ -573,26 +696,21 @@ function fromBase64(value) {
     value.length % 4 === 1
   )
     throw serviceError();
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  const bytes = [];
-  let bits = 0,
-    acc = 0;
-  for (const c of value.replace(/=+$/, "")) {
-    acc = (acc << 6) | alphabet.indexOf(c);
-    bits += 6;
-    if (bits >= 8) {
-      bits -= 8;
-      bytes.push((acc >>> bits) & 255);
-    }
+  const padded = value.length % 4 === 0 ? value : value.padEnd(value.length + (4 - (value.length % 4)), "=");
+  try {
+    return base64Decode(padded);
+  } catch {
+    throw serviceError();
   }
-  return Uint8Array.from(bytes);
 }
 export function historyMessage(raw, selfId, conversation) {
   const meta = decode(raw);
   if (![1n, 2n].includes(one(meta, 5))) return null;
   const body = sub(meta, 6);
   const type = one(body, 1);
-  const from = str(sub(meta, 2), 2) || str(sub(body, 2), 2);
+  const metaFrom = str(sub(meta, 2), 2);
+  const bodyFrom = str(sub(body, 2), 2);
+  const from = (decimal(bodyFrom) ? bodyFrom : "") || (decimal(metaFrom) ? metaFrom : "");
   const to = str(sub(meta, 3), 2) || str(sub(body, 3), 2);
   if (conversation.conversationKind === "group") {
     if (to !== conversation.conversationId) return null;
@@ -608,14 +726,15 @@ export function historyMessage(raw, selfId, conversation) {
     return typeof recalled === "bigint" && recalled > 0n ? { recalled: recalled.toString() } : null;
   }
   if (type !== (conversation.conversationKind === "group" ? 2n : 1n)) return null;
-  const content = messageContent(body, { history: true });
+  const rawId = one(meta, 1);
+  const idStr = typeof rawId === "bigint" && rawId > 0n ? rawId.toString() : null;
+  const content = messageContent(body, { history: true, messageId: idStr });
   if (content?.recalled) return content;
   if (!content) return null;
-  const id = one(meta, 1);
-  if (typeof id !== "bigint" || id <= 0n) throw serviceError();
+  if (!idStr) throw serviceError();
   const sentAt = stamp(one(meta, 4));
   return {
-    id: id.toString(),
+    id: idStr,
     ...content,
     direction: from === selfId ? "outgoing" : "incoming",
     ...(from ? { senderId: from } : {}),
@@ -644,9 +763,9 @@ export async function messagesHistory(ctx, params = {}) {
 // History items are oldest first. Prioritize recent activities when a page
 // exceeds the optional query budget. Keep every card readable and clickable.
 async function labelAttendance(ctx, client, rows, recalled) {
-  const cards = rows.filter((row) => row.webRef && !recalled.has(row.id));
+  const cards = rows.filter((row) => parseSignActivityId(row.webRef) && !recalled.has(row.id));
   if (!cards.length) return;
-  const activityId = (row) => row.webRef.split(":")[2];
+  const activityId = (row) => parseSignActivityId(row.webRef);
   const ids = [...new Set(cards.reverse().map(activityId))];
   const available = ctx.budget ? (await ctx.budget.remaining()).requests : 40;
   const limit = Math.max(0, Math.min(8, available - 4));
@@ -692,15 +811,111 @@ async function roamingPage(ctx, account, conversation, cursor) {
   return { messages: page.msgs, nextCursor };
 }
 
+function imageLocatorBucketKey(accountId, conversationKind, conversationId) {
+  return `${accountId}_${conversationKind}_${conversationId}`;
+}
+
+function parseImageLocator(attachment) {
+  const remotePath = str(attachment, 7);
+  const match = CHATFILE_URL_PATTERN.exec(remotePath);
+  const secret = str(attachment, 8);
+  const rawLength = one(attachment, 9, 0n);
+  if (
+    !match ||
+    match[0] !== remotePath ||
+    (secret && !SHARE_SECRET_PATTERN.test(secret)) ||
+    typeof rawLength !== "bigint" ||
+    rawLength < 0n ||
+    rawLength > BigInt(Number.MAX_SAFE_INTEGER)
+  ) {
+    return null;
+  }
+  return {
+    remotePath,
+    ...(secret ? { secret } : {}),
+    fileLength: Number(rawLength),
+  };
+}
+
+function validateImageLocator(locator) {
+  if (!locator || typeof locator !== "object" || Array.isArray(locator)) return null;
+  const { remotePath, secret, fileLength } = locator;
+  if (typeof remotePath !== "string") return null;
+  const match = CHATFILE_URL_PATTERN.exec(remotePath);
+  if (!match || match[0] !== remotePath) return null;
+  if (secret !== undefined && (typeof secret !== "string" || !SHARE_SECRET_PATTERN.test(secret))) return null;
+  if (typeof fileLength !== "number" || !Number.isSafeInteger(fileLength) || fileLength < 0) return null;
+  return {
+    uuid: match[1],
+    remotePath,
+    ...(secret ? { secret } : {}),
+    fileLength,
+  };
+}
+
+function mergeImageLocatorsBucket(existing, updates, recalled = new Set()) {
+  const combined = new Map();
+  if (existing && typeof existing === "object" && !Array.isArray(existing)) {
+    for (const [id, entry] of Object.entries(existing)) {
+      if (decimal(id) && !recalled.has(id) && validateImageLocator(entry)) {
+        combined.set(id, {
+          remotePath: entry.remotePath,
+          ...(entry.secret ? { secret: entry.secret } : {}),
+          fileLength: entry.fileLength,
+        });
+      }
+    }
+  }
+  for (const [id, entry] of updates) {
+    if (decimal(id) && !recalled.has(id) && validateImageLocator(entry)) {
+      combined.set(id, {
+        remotePath: entry.remotePath,
+        ...(entry.secret ? { secret: entry.secret } : {}),
+        fileLength: entry.fileLength,
+      });
+    }
+  }
+  const ordered = [...combined.entries()].sort(([a], [b]) =>
+    BigInt(a) === BigInt(b) ? 0 : BigInt(a) > BigInt(b) ? -1 : 1,
+  );
+  const out = {};
+  const encoder = new TextEncoder();
+  let bytes = 2;
+  for (const [id, entry] of ordered) {
+    if (Object.keys(out).length >= MAX_IMAGE_LOCATORS_PER_CONVERSATION) break;
+    const chunk = encoder.encode(`${JSON.stringify(id)}:${JSON.stringify(entry)},`).length;
+    if (bytes + chunk > MAX_IMAGE_LOCATORS_BUCKET_BYTES) continue;
+    out[id] = entry;
+    bytes += chunk;
+  }
+  return out;
+}
+
 async function historyPage(ctx, client, account, conversation, cursor) {
   const { messages, nextCursor } = await roamingPage(ctx, account, conversation, cursor);
   const items = new Map(),
-    recalled = new Set();
+    recalled = new Set(),
+    commandDetails = new Map(),
+    imageLocators = new Map();
   for (const row of messages) {
     if (!row.msg) continue;
-    const item = historyMessage(fromBase64(row.msg), account.tid, conversation);
+    const raw = fromBase64(row.msg);
+    const item = historyMessage(raw, account.tid, conversation);
     if (item?.recalled) recalled.add(item.recalled);
-    else if (item) items.set(item.id, item);
+    else if (item) {
+      if (item._commandDetail) {
+        commandDetails.set(item.id, item._commandDetail);
+        delete item._commandDetail;
+      }
+      if (item.kind === "image") {
+        const mediaBytes = sub(decode(raw), 6).get(4)?.[0];
+        if (mediaBytes instanceof Uint8Array) {
+          const locator = parseImageLocator(decode(mediaBytes));
+          if (locator) imageLocators.set(item.id, locator);
+        }
+      }
+      items.set(item.id, item);
+    }
   }
   const labels = await profiles(
     ctx,
@@ -710,10 +925,65 @@ async function historyPage(ctx, client, account, conversation, cursor) {
   );
   for (const row of items.values())
     if (labels.get(row.senderId)?.name) row.senderLabel = labels.get(row.senderId).name;
-  const rows = [...items.values()].sort(
+  const orderedRows = [...items.values()].sort(
     (a, b) => (a.sentAt || "").localeCompare(b.sentAt || "") || (BigInt(a.id) < BigInt(b.id) ? -1 : 1),
   );
+  // Deduplicate adjacent identical group-state notices emitted twice by Easemob
+  // (e.g. duplicate silentTalk mute/unmute frames within a few seconds), never
+  // collapsing distinct activity/sign-in cards with different webRefs.
+  const dedupableCommand = (row) =>
+    row.kind === "command" &&
+    (!row.webRef || row.webRef.startsWith("cmd:silent_talk:") || row.webRef.startsWith("cmd:group_setting:"));
+  const rows = [];
+  for (const row of orderedRows) {
+    const prev = rows.at(-1);
+    if (
+      prev &&
+      dedupableCommand(row) &&
+      dedupableCommand(prev) &&
+      row.text === prev.text &&
+      row.commandLabel === prev.commandLabel &&
+      row.sentAt &&
+      prev.sentAt
+    ) {
+      const gap = Math.abs(Date.parse(row.sentAt) - Date.parse(prev.sentAt));
+      if (Number.isFinite(gap) && gap <= 5000) continue;
+    }
+    rows.push(row);
+  }
   await labelAttendance(ctx, client, rows, recalled);
+  if ((commandDetails.size || recalled.size) && ctx.cache?.open) {
+    try {
+      const cache = commandDetailsDataset.open(ctx);
+      const bucketKey = commandDetailBucketKey(
+        account.id,
+        conversation.conversationKind,
+        conversation.conversationId,
+      );
+      const existing = await cache.get(bucketKey);
+      const merged = mergeCommandDetailsBucket(existing, commandDetails, recalled);
+      if (Object.keys(merged).length) await cache.set(bucketKey, merged);
+      else if (existing) await cache.delete(bucketKey);
+    } catch {
+      /* Optional command detail caching never blocks returning message history. */
+    }
+  }
+  if ((imageLocators.size || recalled.size) && ctx.cache?.open) {
+    try {
+      const cache = imageLocatorsDataset.open(ctx);
+      const bucketKey = imageLocatorBucketKey(
+        account.id,
+        conversation.conversationKind,
+        conversation.conversationId,
+      );
+      const existing = await cache.get(bucketKey);
+      const merged = mergeImageLocatorsBucket(existing, imageLocators, recalled);
+      if (Object.keys(merged).length) await cache.set(bucketKey, merged);
+      else if (existing) await cache.delete(bucketKey);
+    } catch {
+      /* Optional image locator caching never blocks returning message history. */
+    }
+  }
   return {
     hasMore: !!nextCursor,
     ...(nextCursor ? { nextCursor } : {}),
@@ -723,12 +993,34 @@ async function historyPage(ctx, client, account, conversation, cursor) {
 }
 
 // The roaming service returns opaque decimal page cursors. Message IDs cannot
-// be substituted for one. Inspect newer pages first, including recall events.
+// be substituted for one. Prefer cached image locators from messages.history
+// for 1-request direct downloads, falling back to roaming scan on cache miss.
 export async function messagesImage(ctx, params = {}) {
-  requireParams(params, ["accountId", "conversationId", "conversationKind", "messageId"]);
+  requireParams(params, ["accountId", "conversationId", "conversationKind", "messageId", "variant"]);
   const conversation = target(params);
   if (!decimal(params.messageId)) throw serviceError("input_invalid_request");
+  const variant = params.variant ?? "original";
+  if (variant !== "thumbnail" && variant !== "original") throw serviceError("input_invalid_request");
   const { account } = await authenticated(ctx, params);
+
+  if (ctx.cache?.open) {
+    let cachedLocator = null;
+    try {
+      const cache = imageLocatorsDataset.open(ctx);
+      const bucketKey = imageLocatorBucketKey(
+        account.id,
+        conversation.conversationKind,
+        conversation.conversationId,
+      );
+      const bucket = await cache.get(bucketKey);
+      const entry = bucket && typeof bucket === "object" ? bucket[params.messageId] : null;
+      cachedLocator = validateImageLocator(entry);
+    } catch {
+      cachedLocator = null;
+    }
+    if (cachedLocator) return downloadImage(ctx, account, cachedLocator, variant);
+  }
+
   let cursor;
   do {
     const page = await roamingPage(ctx, account, conversation, cursor);
@@ -742,42 +1034,97 @@ export async function messagesImage(ctx, params = {}) {
       if (item.kind !== "image" || attachment) throw serviceError();
       attachment = decode(sub(decode(raw), 6).get(4)[0]);
     }
-    if (attachment) return downloadImage(ctx, account, attachment);
+    if (attachment) {
+      const parsed = parseImageLocator(attachment);
+      const locator = validateImageLocator(parsed);
+      if (!locator) throw serviceError();
+      if (ctx.cache?.open) {
+        try {
+          const cache = imageLocatorsDataset.open(ctx);
+          const bucketKey = imageLocatorBucketKey(
+            account.id,
+            conversation.conversationKind,
+            conversation.conversationId,
+          );
+          const existing = await cache.get(bucketKey);
+          const merged = mergeImageLocatorsBucket(existing, new Map([[params.messageId, parsed]]));
+          if (Object.keys(merged).length) await cache.set(bucketKey, merged);
+        } catch {
+          /* Best-effort cache write never blocks image download. */
+        }
+      }
+      return downloadImage(ctx, account, locator, variant);
+    }
     cursor = page.nextCursor;
   } while (cursor);
   throw serviceError();
 }
 
-async function downloadImage(ctx, account, attachment) {
-  const maxBytes = 1024 * 1024;
-  const path = str(attachment, 7);
-  const match =
-    /^https?:\/\/(?:[a-z0-9-]+\.)*easemob\.com\/cx-dev\/cxstudy\/chatfiles\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.exec(
-      path,
-    );
-  const secret = str(attachment, 8);
+function detectImageMime(bytes) {
+  if (!(bytes instanceof Uint8Array)) return null;
+  if (bytes.length >= 8 && [137, 80, 78, 71, 13, 10, 26, 10].every((b, i) => bytes[i] === b)) {
+    return "image/png";
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
   if (
-    !match ||
-    match[0] !== path ||
-    (secret && !/^[!-~]{1,512}$/.test(secret)) ||
-    one(attachment, 9, 0n) > BigInt(maxBytes)
-  )
-    throw serviceError();
-  const response = await ctx.fetch(REST + "chatfiles/" + match[1], {
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+  return null;
+}
+
+async function fetchImageBytes(ctx, account, locator, { thumbnail = false } = {}) {
+  const response = await ctx.fetch(REST + "chatfiles/" + locator.uuid, {
     redirect: "error",
     headers: {
       Authorization: `Bearer ${account.token}`,
       Accept: "application/octet-stream",
-      ...(secret ? { "share-secret": secret } : {}),
+      ...(locator.secret ? { "share-secret": locator.secret } : {}),
+      ...(thumbnail ? { thumbnail: "true" } : {}),
     },
   });
-  if (!response.ok || Number(response.headers.get("content-length")) > maxBytes) throw serviceError();
+  if (response.status === 401) throw serviceError("authentication_required");
+  if (!response.ok) return { ok: false, status: response.status };
+  const contentLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_IMAGE_BYTES) {
+    return { ok: false, status: response.status, oversized: true };
+  }
   const bytes = new Uint8Array(await response.arrayBuffer());
-  if (!bytes.length || bytes.length > maxBytes) throw serviceError();
-  const png = [137, 80, 78, 71, 13, 10, 26, 10].every((b, i) => bytes[i] === b);
-  const jpeg = bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
-  if (!png && !jpeg) throw serviceError();
-  return { mimeType: png ? "image/png" : "image/jpeg", base64: base64(bytes) };
+  if (!bytes.length) return { ok: false, status: response.status, empty: true };
+  if (bytes.length > MAX_IMAGE_BYTES) return { ok: false, status: response.status, oversized: true };
+  const mimeType = detectImageMime(bytes);
+  if (!mimeType) return { ok: false, status: response.status, invalidMime: true };
+  return { ok: true, mimeType, bytes };
+}
+
+async function downloadImage(ctx, account, locator, variant = "original") {
+  if (variant === "thumbnail") {
+    const thumb = await fetchImageBytes(ctx, account, locator, { thumbnail: true });
+    if (thumb.ok) {
+      return { mimeType: thumb.mimeType, base64: base64(thumb.bytes) };
+    }
+    const canFallback =
+      thumb.empty || thumb.invalidMime || (thumb.status >= 400 && thumb.status < 500) || thumb.status === 501;
+    if (!canFallback || locator.fileLength > MAX_IMAGE_BYTES) throw serviceError();
+    const orig = await fetchImageBytes(ctx, account, locator, { thumbnail: false });
+    if (!orig.ok) throw serviceError();
+    return { mimeType: orig.mimeType, base64: base64(orig.bytes) };
+  }
+  if (locator.fileLength > MAX_IMAGE_BYTES) throw serviceError();
+  const orig = await fetchImageBytes(ctx, account, locator, { thumbnail: false });
+  if (!orig.ok) throw serviceError();
+  return { mimeType: orig.mimeType, base64: base64(orig.bytes) };
 }
 
 const packet = (payload) =>

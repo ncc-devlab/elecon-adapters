@@ -1,21 +1,56 @@
 /*! Copyright 2026 elecon contributors. SPDX-License-Identifier: MPL-2.0 */
 
-import { serviceClient, serviceError } from "../../xidian/src/service_session.js";
-import {
-  cookieHeader,
-  isPrimaryLoginPage,
-  mergeCookies,
-  parseSetCookie,
-  parseUrl,
-  readSession,
-  resolveUrl,
-  saveSession,
-} from "../../xidian/src/session.js";
+import { loadHtml } from "elecon:html";
+import { cookieHeader, mergeCookies, parseSetCookie, parseUrl, resolveUrl } from "elecon:net";
 import { ORIGINS, probe } from "./account.js";
+import { serviceClient, serviceError } from "./service_session.js";
 
 const IDS_ORIGIN = "https://ids.xidian.edu.cn";
 const SERVICE = "https://learning.xidian.edu.cn/cassso/xidian";
+const IDS_ADDRESS = { namespace: "xidian.auth" };
+const SITE_SCOPE = { allowedSites: ["xidian.edu.cn", "chaoxing.com"] };
 const config = { id: "chaoxing", name: "学习通", origins: ORIGINS };
+
+function isIdsLoginPage(url, body) {
+  const target = parseUrl(url);
+  return (
+    target.host === "ids.xidian.edu.cn" &&
+    target.path === "/authserver/login" &&
+    loadHtml(body).has("form#pwdFromId")
+  );
+}
+
+async function readIdsSession(ctx) {
+  const record = await ctx.credentials.get("ids", IDS_ADDRESS);
+  if (!record) return null;
+  let session;
+  try {
+    session = JSON.parse(record.value);
+  } catch {
+    throw serviceError();
+  }
+  if (
+    session?.version !== 1 ||
+    session.service !== "ids" ||
+    !Array.isArray(session.cookies) ||
+    !session.data ||
+    typeof session.data !== "object" ||
+    Array.isArray(session.data)
+  ) {
+    throw serviceError();
+  }
+  return session;
+}
+
+async function saveIdsSession(ctx, session) {
+  session.updatedAt = ctx.now();
+  await ctx.credentials.set("ids", JSON.stringify(session), {
+    ...IDS_ADDRESS,
+    type: "cookie",
+    expiresAt: null,
+    scope: [...new Set((session.cookies || []).map((c) => `https://${c.domain}/`))],
+  });
+}
 
 export async function verifyChaoxing(ctx) {
   const client = await serviceClient(ctx, config);
@@ -29,7 +64,7 @@ export async function verifyChaoxing(ctx) {
 // Exchange only the already verified IDS session. No password lookup, form
 // submission, browser, CAPTCHA solver, or fallback login is available here.
 export async function exchangeChaoxing(ctx) {
-  const ids = await readSession(ctx, "ids");
+  const ids = await readIdsSession(ctx);
   if (!ids?.cookies?.length) throw serviceError("authentication_required");
   const client = await serviceClient(ctx, config);
   // Stage a clean target jar. Never mix an old independent Chaoxing account
@@ -43,7 +78,7 @@ export async function exchangeChaoxing(ctx) {
     const target = parseUrl(url);
     if (!ORIGINS.includes(target.origin)) throw serviceError("network_denied");
     const jar = target.origin === IDS_ORIGIN ? ids : client;
-    const cookie = cookieHeader(jar, url, ctx.now());
+    const cookie = cookieHeader(jar, url, ctx.now(), SITE_SCOPE);
     const response = await ctx.fetch(url, {
       method: "GET",
       headers: cookie ? { Cookie: cookie } : {},
@@ -51,14 +86,14 @@ export async function exchangeChaoxing(ctx) {
     });
     const received = response.headers
       .getSetCookie()
-      .map((line) => parseSetCookie(line, url, ctx.now()))
+      .map((line) => parseSetCookie(line, url, ctx.now(), SITE_SCOPE))
       .filter(Boolean);
     if (received.length) {
-      jar.cookies = mergeCookies(jar.cookies, received).filter(
+      jar.cookies = mergeCookies(jar.cookies, received, SITE_SCOPE).filter(
         (entry) => entry.expiresDate == null || entry.expiresDate > ctx.now(),
       );
       // Source ticket rotation is valid even if the child probe later fails.
-      if (jar === ids) await saveSession(ctx, "ids", ids);
+      if (jar === ids) await saveIdsSession(ctx, ids);
     }
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const location = response.headers.get("location");
@@ -82,7 +117,7 @@ export async function exchangeChaoxing(ctx) {
     if (!response.ok) throw serviceError();
     if (target.origin === IDS_ORIGIN) {
       const body = await response.text();
-      if (isPrimaryLoginPage(url, body)) throw serviceError("authentication_required");
+      if (isIdsLoginPage(url, body)) throw serviceError("authentication_required");
       // MFA, an unexpected login page, or maintenance is never success.
       throw serviceError();
     }

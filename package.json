@@ -1,31 +1,28 @@
 {
   "name": "elecon-adapters",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "elecon 学校源码包（elecon-script/1）创作仓；核心只消费构建产物，不再维护包源码。",
+  "description": "Community-maintained Elecon adapter packages (elecon-script/1), passively consuming distilled @elecon/sdk + @elecon/cli.",
   "engines": {
     "node": ">=20"
   },
-  "workspaces": [
-    "tools"
-  ],
   "scripts": {
-    "check": "npm run check:sdk && npm run check:sdk-revision && npm run check:packages && npm test",
-    "check:sdk": "npm run scripts:check-sdk -w tools",
-    "check:sdk-revision": "node scripts/check-sdk-revision.mjs",
-    "check:packages": "tsx scripts/check-packages.ts",
-    "sync:sdk": "node scripts/sync-sdk.mjs",
-    "test": "node --test school-scripts/*/tests/*.test.mjs",
-    "test:xidian": "node --test school-scripts/xidian/tests/*.test.mjs",
-    "test:chaoxing": "node --test school-scripts/xidian-chaoxing/tests/*.test.mjs",
-    "package:xidian": "npm run scripts:xidian -w tools -- --out-dir school-scripts/xidian/dist",
-    "package:xidian-chaoxing": "npm run scripts:chaoxing -w tools -- --out-dir school-scripts/xidian-chaoxing/signed"
+    "check": "npm run check:packages && npm test",
+    "check:packages": "elecon check school-scripts",
+    "test": "node --import @elecon/cli/register-stdlib --test \"school-scripts/*/tests/*.test.mjs\"",
+    "test:chaoxing": "node --import @elecon/cli/register-stdlib --test \"school-scripts/xidian-chaoxing/tests/*.test.mjs\"",
+    "test:community": "node --import @elecon/cli/register-stdlib --test \"school-scripts/xidian-community/tests/*.test.mjs\"",
+    "test:vpn": "node --import @elecon/cli/register-stdlib --test \"school-scripts/xidian-vpn/tests/*.test.mjs\"",
+    "build:xidian-chaoxing": "elecon build --project school-scripts/xidian-chaoxing --out-dir school-scripts/xidian-chaoxing/signed",
+    "build:xidian-community": "elecon build --project school-scripts/xidian-community --out-dir school-scripts/xidian-community/signed",
+    "build:xidian-vpn": "elecon build --project school-scripts/xidian-vpn --out-dir school-scripts/xidian-vpn/signed"
+  },
+  "dependencies": {
+    "elecon-vpns": "file:../../vpn/elecon-vpns"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
-    "esbuild": "^0.28.1",
-    "tsx": "^4.19.0",
-    "typescript": "^5.6.0"
+    "@elecon/cli": "file:./.sdk/elecon-cli.tgz",
+    "@elecon/sdk": "file:./.sdk/elecon-sdk.tgz"
   }
 }

@@ -1,28 +1,17 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
-import { Ajv2020 } from "ajv/dist/2020.js";
-import addFormats from "ajv-formats";
+import { pathToFileURL } from "node:url";
+import { loadContract } from "@elecon/cli";
 
-const stdlib = fileURLToPath(new URL("../client/assets/stdlib/html.bundle.js", import.meta.url));
-const schemas = fileURLToPath(new URL("../contract/schema/", import.meta.url));
+const contract = loadContract();
 
-/** Bundle a package entry with the host's built-in elecon:html module stubbed. */
+/** Import a package module directly under `--import @elecon/cli/register-stdlib`. */
 export async function loadPackage(entry) {
-  const compiled = await build({
-    entryPoints: [entry],
-    bundle: true,
-    write: false,
-    format: "esm",
-    platform: "neutral",
-    alias: { "elecon:html": stdlib },
-  });
-  const url = `data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString("base64")}`;
-  return import(url);
+  return import(pathToFileURL(entry).href);
 }
 
+/** Look up the exact v1.0 schema validator from `@elecon/cli`'s bundled contract. */
 export function validatorFor(schemaName) {
-  const ajv = new Ajv2020({ strict: true });
-  addFormats(ajv);
-  return ajv.compile(JSON.parse(readFileSync(schemas + schemaName + ".schema.json", "utf8")));
+  const id = schemaName.startsWith("elecon.") ? schemaName : `elecon.${schemaName}`;
+  const validate = contract.schemaFor(id, "1.0") ?? contract.schemaFor(id);
+  if (!validate) throw new Error(`Unknown Elecon contract schema: ${id}`);
+  return validate;
 }

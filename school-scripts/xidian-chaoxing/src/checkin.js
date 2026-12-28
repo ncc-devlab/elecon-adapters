@@ -1,11 +1,15 @@
 /*! Copyright 2026 elecon contributors. SPDX-License-Identifier: MPL-2.0 */
 
-import { remoteId, requireParams, serviceError } from "../../xidian/src/service_session.js";
-import { encodeForm, parseUrl } from "../../xidian/src/session.js";
+import { encodeForm, parseUrl } from "elecon:net";
 import { chaoxingClient, MOBILE, probe as probeAccount } from "./account.js";
 import { attended } from "./attendance_status.js";
 import { checkinCaptcha } from "./checkin_captcha.js";
 import { clientIdentity } from "./client_identity.js";
+import { checkinDeviceCodeSetting, checkinPreferencesDataset } from "./datasets.js";
+import { normalizePlace, placeHasCoordinates, toBd09 } from "./places.js";
+import { remoteId, requireParams, serviceError } from "./service_session.js";
+
+export { checkinDeviceCodeSetting, checkinPreferencesDataset };
 
 // Compatibility profile validated with the school service, not a handset
 // fingerprint or the package release version. Keep it local to check-in HTTP.
@@ -93,7 +97,7 @@ function verificationFlag(content) {
   if (values.includes(1)) return 1;
   return values.length && values.every((value) => value === 0) ? 0 : null;
 }
-function requirement(content, canVerify = false) {
+function requirement(content, canVerify = false, { allowLocation = false } = {}) {
   if (!content) return "requirements_unknown";
   if (flag(content.openCheckFaceFlag) === 1) return "face_required";
   const verification = verificationFlag(content);
@@ -104,7 +108,7 @@ function requirement(content, canVerify = false) {
     return "photo_required";
   if (verification === null || ["ifopenAddress", "openCheckFaceFlag"].some((k) => flag(content[k]) === null))
     return "requirements_unknown";
-  if (flag(content.ifopenAddress) === 1) return "location_required";
+  if (flag(content.ifopenAddress) === 1 && !allowLocation) return "location_required";
   return null;
 }
 const urlFor = (path, params) => `${MOBILE}${path}?${encodeForm(params)}`;
@@ -263,33 +267,97 @@ function checkinProbe(ctx) {
     },
   };
 }
-// The page accepts a room label for ordinary QR activities. A saved label has
-// no position measurement and cannot satisfy a service location check.
+// The page accepts either a plain room label or a structured fixed place (with
+// optional coordinates). The script auto-detects check-in vs check-out from QR.
 function pageSelection(params) {
-  requireParams(params, ["pageInput"]);
+  requireParams(params, ["action", "input"]);
+  if (params.action !== "checkin") throw serviceError("input_invalid_request");
   let draft = {};
-  if (params.pageInput !== undefined && params.pageInput !== "") {
-    if (typeof params.pageInput !== "string" || params.pageInput.length > 8192)
+  if (params.input !== undefined && params.input !== "") {
+    if (typeof params.input !== "string" || params.input.length > 8192)
       throw serviceError("input_invalid_request");
     try {
-      draft = JSON.parse(params.pageInput);
+      draft = JSON.parse(params.input);
     } catch {
       throw serviceError("input_invalid_request");
     }
   }
-  requireParams(draft, ["kind", "placeLabel"]);
-  const { kind = "auto", placeLabel = "" } = draft;
+  requireParams(draft, ["kind", "placeLabel", "place"]);
+  const { kind = "auto", placeLabel = "", place: rawPlace } = draft;
   if (
-    !["auto", "checkin", "checkout"].includes(kind) ||
+    kind !== "auto" ||
     typeof placeLabel !== "string" ||
     placeLabel.length > 100 ||
     /\p{Cc}/u.test(placeLabel)
   )
     throw serviceError("input_invalid_request");
-  return { kind, placeLabel: placeLabel.trim() };
+  let place = null;
+  if (rawPlace !== undefined && rawPlace !== null) {
+    place = normalizePlace(rawPlace);
+    if (!place) throw serviceError("input_invalid_request");
+  }
+  return {
+    placeLabel: (place?.address || place?.label || placeLabel).trim(),
+    place,
+  };
 }
 
-export async function attendanceCheckin(ctx, params = {}) {
+async function resolveDeviceCode(ctx, accountId) {
+  try {
+    if (ctx.storage?.open) {
+      const saved = await checkinPreferencesDataset.open(ctx).get("checkinDeviceCode");
+      if (
+        typeof saved === "string" &&
+        saved.trim().length > 0 &&
+        new TextEncoder().encode(saved).length <= 1024 &&
+        !/\p{Cc}/u.test(saved)
+      ) {
+        return saved.trim();
+      }
+    }
+  } catch {
+    /* Optional saved device code falls back to the deterministic derived code. */
+  }
+  return clientIdentity(accountId).deviceCode;
+}
+
+// Fixed user-selected/saved place takes priority (zero location permission).
+// Only falls back to on-demand system location when the activity requires it
+// and no fixed coordinates were supplied.
+async function resolveActivityLocation(ctx, page, fallbackAddress) {
+  if (placeHasCoordinates(page.place)) {
+    const bd = toBd09(page.place.latitude, page.place.longitude, page.place.coordSystem ?? "bd09");
+    if (!bd) return { status: "missing" };
+    return {
+      status: "ok",
+      location: {
+        latitude: bd.latitude,
+        longitude: bd.longitude,
+        address: (page.place.address || page.place.label || fallbackAddress || "").trim(),
+      },
+    };
+  }
+  if (typeof ctx.ui?.getCurrentPosition !== "function") return { status: "missing" };
+  try {
+    const pos = await ctx.ui.getCurrentPosition();
+    if (!pos) return { status: "cancelled" };
+    const bd = toBd09(pos.latitude, pos.longitude, "wgs84");
+    if (!bd) return { status: "missing" };
+    return {
+      status: "ok",
+      location: {
+        latitude: bd.latitude,
+        longitude: bd.longitude,
+        address: (page.placeLabel || fallbackAddress || "").trim(),
+      },
+    };
+  } catch (error) {
+    if (error?.code === "invocation_cancelled") throw error;
+    return { status: "missing" };
+  }
+}
+
+export async function runCheckinPageAction(ctx, params = {}) {
   const probe = checkinProbe(checkinContext(ctx));
   // Authentication is explicit; no surprise account switching or login retry
   // after scanning a short-lived ticket. Probe the pre-scan failure path too.
@@ -297,7 +365,7 @@ export async function attendanceCheckin(ctx, params = {}) {
   try {
     probe.enter("input");
     page = pageSelection(params);
-    probe.record("selection", { location: false });
+    probe.record("selection", { location: placeHasCoordinates(page.place) });
     probe.enter("authentication");
     ({ client, account } = await chaoxingClient(probe.context));
     probe.enter("scan");
@@ -308,14 +376,24 @@ export async function attendanceCheckin(ctx, params = {}) {
       return { status: "cancelled" };
     }
     probe.enter("qr_validation");
-    activity = parseCheckinQr(scan.text);
+    try {
+      activity = parseCheckinQr(scan.text);
+    } catch (error) {
+      probe.failure(error);
+      probe.record("result", { status: "rejected", reason: "invalid_qr" });
+      return { status: "rejected", reason: "invalid_qr" };
+    }
   } catch (error) {
     probe.failure(error);
     throw error;
   }
   const result = (status, reason) => {
     probe.record("result", { status, ...(reason ? { reason } : {}) });
-    return { status, activityId: activity.id, ...(reason ? { reason } : {}) };
+    return {
+      status: status === "confirmed" ? "succeeded" : status,
+      referenceId: activity.id,
+      ...(reason ? { reason } : {}),
+    };
   };
   try {
     return await submitScanned(ctx, client, account, activity, page, result, probe);
@@ -325,6 +403,8 @@ export async function attendanceCheckin(ctx, params = {}) {
     return result("rejected", "request_failed");
   }
 }
+
+export const checkinPageAction = runCheckinPageAction;
 async function submitScanned(ctx, client, account, activity, page, result, probe) {
   let scanTime = ctx.now();
   const canVerify = typeof ctx.browser?.interact === "function";
@@ -335,12 +415,20 @@ async function submitScanned(ctx, client, account, activity, page, result, probe
     ?.data;
   if (activityEnded(info)) return result("ended");
   const kind = qrActivity(info, activity.id);
-  if (!kind || (page.kind !== "auto" && kind !== page.kind))
-    return result("unsupported", "activity_unsupported");
+  if (!kind) return result("unsupported", "activity_unsupported");
   const content = activityRequirements(info);
   probe.requirements(content);
-  const reason = requirement(content, canVerify);
+  const reason = requirement(content, canVerify, { allowLocation: true });
   if (reason) return result("unsupported", reason);
+  let resolvedLocation = null;
+  if (flag(content.ifopenAddress) === 1) {
+    const fallbackAddress = typeof info.locationText === "string" ? info.locationText : "";
+    const resolved = await resolveActivityLocation(ctx, page, fallbackAddress);
+    if (resolved.status === "cancelled") return result("cancelled");
+    if (resolved.status !== "ok") return result("unsupported", "location_required");
+    resolvedLocation = resolved.location;
+    probe.record("selection", { location: true });
+  }
   probe.enter("class_detail");
   const classId = remoteId(info.clazzid);
   const detail = (await client.json(urlFor("/v2/apis/class/getClassDetail", { classId, courseId: "" })))
@@ -383,9 +471,34 @@ async function submitScanned(ctx, client, account, activity, page, result, probe
     return result("unsupported", "activity_unsupported");
   const latestContent = contentObject(latest.content);
   probe.requirements(latestContent);
-  const latestReason = requirement(latestContent, canVerify);
+  const latestReason = requirement(latestContent, canVerify, { allowLocation: true });
   if (latestReason) return result("unsupported", latestReason);
+  const needsLocation = flag(latestContent.ifopenAddress) === 1;
+  if (needsLocation && !resolvedLocation) {
+    const fallbackAddress =
+      typeof latestContent.locationText === "string"
+        ? latestContent.locationText
+        : typeof info.locationText === "string"
+          ? info.locationText
+          : "";
+    const resolved = await resolveActivityLocation(ctx, page, fallbackAddress);
+    if (resolved.status === "cancelled") return result("cancelled");
+    if (resolved.status !== "ok") return result("unsupported", "location_required");
+    resolvedLocation = resolved.location;
+    probe.record("selection", { location: true });
+  }
   if (ctx.now() - scanTime > 30000) return result("rejected", "qr_expired");
+  const deviceCode = await resolveDeviceCode(ctx, account.id);
+  const locationJson =
+    needsLocation && resolvedLocation
+      ? JSON.stringify({
+          result: 1,
+          address: resolvedLocation.address,
+          longitude: resolvedLocation.longitude,
+          latitude: resolvedLocation.latitude,
+          mockData: { probability: 0, strategy: "" },
+        })
+      : null;
   const fields = {
     name: account.label,
     uid: account.id,
@@ -394,19 +507,24 @@ async function submitScanned(ctx, client, account, activity, page, result, probe
     ifCFP: 0,
     currentFaceId: "",
     clientip: "",
+    courseId,
     ...(kind === "checkout"
-      ? { courseId, latitude: "-1", longitude: "-1" }
+      ? {
+          latitude: "-1",
+          longitude: "-1",
+          ...(locationJson ? { location: locationJson, locationResult: locationJson } : {}),
+        }
       : {
           latitude: "-1",
           longitude: "-1",
-          address: page.placeLabel,
-          ifTiJiao: 0,
+          address: locationJson ? resolvedLocation.address : page.placeLabel,
+          ...(locationJson ? { location: locationJson, locationResult: locationJson } : { ifTiJiao: 0 }),
         }),
-    vpProbability: "",
+    vpProbability: locationJson ? "0" : "",
     vpStrategy: "",
     activeId: activity.id,
     enc: activity.enc,
-    deviceCode: clientIdentity(account.id).deviceCode,
+    deviceCode,
   };
   // A transport failure is never a challenge. Only a complete, exact protocol
   // response plus an independent negative attendance permits one continuation.
@@ -466,12 +584,19 @@ async function submitScanned(ctx, client, account, activity, page, result, probe
     if (activityEnded(current)) return result("ended");
     if (remoteId(current.clazzid) !== classId || qrActivity(current, activity.id) !== kind)
       return result("unsupported", "activity_unsupported");
-    const currentReason = requirement(activityRequirements(current), true);
+    const currentReason = requirement(activityRequirements(current), true, {
+      allowLocation: Boolean(resolvedLocation),
+    });
     if (currentReason) return result("unsupported", currentReason);
     if (ctx.now() - scanTime > 30000) {
       const scan = await ctx.ui.scanQRCode();
       if (!scan) return result("cancelled");
-      const fresh = parseCheckinQr(scan.text);
+      let fresh;
+      try {
+        fresh = parseCheckinQr(scan.text);
+      } catch {
+        return result("rejected", "invalid_qr");
+      }
       if (fresh.id !== activity.id) return result("rejected", "qr_expired");
       fields.enc = fresh.enc;
       scanTime = ctx.now();
@@ -480,7 +605,9 @@ async function submitScanned(ctx, client, account, activity, page, result, probe
     if (remoteId(recheck.classId) !== classId || Number(recheck.courseId) !== 2)
       return result("unsupported", "activity_unsupported");
     const recheckContent = contentObject(recheck.content);
-    const recheckReason = requirement(recheckContent, true);
+    const recheckReason = requirement(recheckContent, true, {
+      allowLocation: Boolean(resolvedLocation),
+    });
     if (recheckReason) return result("unsupported", recheckReason);
     // Location semantics changing mid-challenge require a fresh user operation.
     if (flag(recheckContent.ifopenAddress) !== flag(latestContent.ifopenAddress))
@@ -510,8 +637,8 @@ function submissionResponse(response) {
   if (/validate|验证码/.test(response)) return "verification_required";
   if (/^checkFace_[A-Za-z0-9_-]+$/.test(response) || /^\[face\]/.test(response) || /人脸/.test(response))
     return "face_required";
-  if (/定位|位置|范围/.test(response)) return "location_rejected";
-  if (/二维码.*(过期|失效)|enc.*(invalid|expired)/i.test(response)) return "qr_expired";
+  if (/定位|位置|范围|errorLocation/i.test(response)) return "location_rejected";
+  if (/二维码.*(过期|失效)|重新扫描|enc.*(invalid|expired)/i.test(response)) return "qr_expired";
   if (["签到已结束", "活动已结束"].includes(response)) return "ended";
   if (response === "签到失败") return "submission_rejected";
   return "unrecognized";

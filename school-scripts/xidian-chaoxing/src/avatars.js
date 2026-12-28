@@ -1,6 +1,7 @@
 /*! Copyright 2026 elecon contributors. SPDX-License-Identifier: MPL-2.0 */
 // ADR-098: no school credentials or arbitrary image URL reaches native UI.
-import { parseUrl, resolveUrl } from "../../xidian/src/session.js";
+import { base64Encode } from "elecon:crypto";
+import { parseUrl, resolveUrl } from "elecon:net";
 import { chatProbe } from "./chat_probe.js";
 
 export function optionalFailure(error) {
@@ -54,17 +55,7 @@ function imageUrl(value) {
   }
 }
 
-export function base64(bytes) {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  let result = "";
-  for (let i = 0; i < bytes.length; i += 3) {
-    const n = (bytes[i] << 16) | ((bytes[i + 1] || 0) << 8) | (bytes[i + 2] || 0);
-    result += alphabet[n >>> 18] + alphabet[(n >>> 12) & 63];
-    result += i + 1 < bytes.length ? alphabet[(n >>> 6) & 63] : "=";
-    result += i + 2 < bytes.length ? alphabet[n & 63] : "=";
-  }
-  return result;
-}
+export const base64 = base64Encode;
 
 export async function conversationImages(ctx, items, members, profiles) {
   const loaded = new Map();

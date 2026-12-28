@@ -1,0 +1,18 @@
+{
+  "format": "elecon-sdk/v1",
+  "version": "1.0.0-alpha.1",
+  "sdkVersion": 1,
+  "schemaVersion": "1.0",
+  "coreCommit": "50a0675678c1801cc327137dc7be9de1ce761b63",
+  "exportedAt": "2026-12-28T15:32:45.101Z",
+  "artifacts": {
+    "sdk": {
+      "file": "dist/elecon-sdk.tgz",
+      "sha256": "a7da86bca25748a0d4c32fb29745f9a950db0f6cac2419467ea16f5e895e3a57"
+    },
+    "cli": {
+      "file": "dist/elecon-cli.tgz",
+      "sha256": "33358cbe7ae7426ef833486d780fe8661af3c82ee5c95fc73fba36f05386d451"
+    }
+  }
+}

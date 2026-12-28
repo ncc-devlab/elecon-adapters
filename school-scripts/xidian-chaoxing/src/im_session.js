@@ -1,6 +1,6 @@
 /*! Copyright 2026 elecon contributors. SPDX-License-Identifier: MPL-2.0 */
-import { remoteId, serviceClient, serviceError } from "../../xidian/src/service_session.js";
 import { chaoxingClient, ORIGINS } from "./account.js";
+import { remoteId, serviceClient, serviceError } from "./service_session.js";
 
 const ADDRESS = { namespace: "xidian.services" };
 const KEY = "chaoxing-im";

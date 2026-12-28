@@ -1,0 +1,1444 @@
+<!doctype html>
+<!-- Copyright 2026 elecon contributors. SPDX-License-Identifier: MPL-2.0 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>学习通云盘</title>
+  <style>
+    :root {
+      color-scheme:light dark;
+      font:100%/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Noto Sans CJK SC",sans-serif;
+      font-variant-numeric:tabular-nums;
+      --canvas:#F7F7F5;
+      --card:#FFFFFF;
+      --field:#EFECE6;
+      --ink:#18181B;
+      --muted:#525866;
+      --line:rgba(24,24,27,.09);
+      --control-line:rgba(24,24,27,.15);
+      --primary:#18181B;
+      --on-primary:#FFFFFF;
+      --accent:#2563EB;
+      --accent-soft:rgba(37,99,235,.1);
+      --folder-bg:#FEF3C7;
+      --folder-ink:#92400E;
+      --warn-bg:#FEF3C7;
+      --warn-ink:#78350F;
+      --danger:#DC2626;
+      --danger-bg:#FEE2E2;
+      --danger-ink:#991B1B;
+      --ok-bg:#DCFCE7;
+      --ok-ink:#166534;
+      --scrim:rgba(15,23,42,.48);
+    }
+    @media (prefers-color-scheme:dark) {
+      :root {
+        --canvas:#121316;
+        --card:#1A1C20;
+        --field:#23262C;
+        --ink:#F3F4F6;
+        --muted:#A1A9B8;
+        --line:rgba(243,244,246,.09);
+        --control-line:rgba(243,244,246,.16);
+        --primary:#F3F4F6;
+        --on-primary:#18181B;
+        --accent:#60A5FA;
+        --accent-soft:rgba(96,165,250,.14);
+        --folder-bg:#3B2A14;
+        --folder-ink:#FCD34D;
+        --warn-bg:#3B2A14;
+        --warn-ink:#FDE68A;
+        --danger:#F87171;
+        --danger-bg:#3F1D1D;
+        --danger-ink:#FCA5A5;
+        --ok-bg:#143321;
+        --ok-ink:#86EFAC;
+        --scrim:rgba(0,0,0,.68);
+      }
+    }
+    * { box-sizing:border-box }
+    [hidden] { display:none !important }
+    body { margin:0; background:var(--canvas); color:var(--ink); -webkit-font-smoothing:antialiased }
+    main { max-width:44rem; padding:.85rem clamp(.85rem,4vw,1.35rem) 4rem; margin:auto }
+    section {
+      background:var(--card);
+      border:.5px solid var(--line);
+      border-radius:1.15rem;
+      padding:.9rem 1rem;
+      margin-bottom:.75rem;
+    }
+    button,input {
+      font:inherit;
+      color:inherit;
+      border:1px solid var(--control-line);
+      border-radius:.75rem;
+      min-height:42px;
+      background:var(--field);
+    }
+    button {
+      padding:.45rem .85rem;
+      font-weight:550;
+      cursor:pointer;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap:.35rem;
+      transition:opacity .15s ease,transform .08s ease;
+    }
+    button:active:not(:disabled) { transform:scale(.98) }
+    button:disabled,input:disabled { opacity:.45; cursor:not-allowed }
+    button.primary {
+      background:var(--primary);
+      border-color:var(--primary);
+      color:var(--on-primary);
+      font-weight:620;
+    }
+    button.danger {
+      background:var(--danger-bg);
+      border-color:transparent;
+      color:var(--danger-ink);
+    }
+    button.ghost {
+      background:transparent;
+      border-color:transparent;
+      min-height:36px;
+      padding:.3rem .55rem;
+    }
+    input[type="text"],input[type="search"] {
+      width:100%;
+      padding:.5rem .8rem;
+    }
+    input::placeholder { color:var(--muted); opacity:.8 }
+    button:focus-visible,input:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+
+    .header-top { display:flex; align-items:center; justify-content:space-between; gap:.6rem; flex-wrap:wrap }
+    .tabs { display:inline-flex; background:var(--field); padding:3px; border-radius:.8rem; border:.5px solid var(--line) }
+    .tabs button {
+      border:0;
+      background:transparent;
+      min-height:36px;
+      padding:.3rem .85rem;
+      border-radius:.62rem;
+      color:var(--muted);
+      font-size:.9rem;
+    }
+    .tabs button[aria-selected="true"] {
+      background:var(--card);
+      color:var(--ink);
+      font-weight:650;
+      box-shadow:0 1px 2px rgba(0,0,0,.08);
+    }
+    .capacity { margin-top:.7rem }
+    .cap-row { display:flex; justify-content:space-between; font-size:.82rem; color:var(--muted); gap:.5rem }
+    .cap-track { height:6px; border-radius:999px; background:var(--field); overflow:hidden; margin-top:.35rem }
+    .cap-fill { height:100%; background:var(--accent); border-radius:999px; width:0; transition:width .25s ease }
+
+    .toolbar { display:flex; gap:.5rem; flex-wrap:wrap; margin-top:.75rem }
+    .toolbar button { font-size:.9rem; flex:1 1 auto }
+    .toolbar button.compact { flex:0 0 auto }
+
+    .search-row { display:flex; gap:.45rem; align-items:center }
+    .search-row input { flex:1 }
+
+    .crumbs {
+      display:flex;
+      align-items:center;
+      flex-wrap:wrap;
+      gap:.2rem;
+      margin-top:.65rem;
+      font-size:.875rem;
+      color:var(--muted);
+    }
+    .crumbs button {
+      min-height:32px;
+      padding:.2rem .45rem;
+      font-size:.875rem;
+      border:0;
+      background:transparent;
+      color:var(--accent);
+      font-weight:550;
+    }
+    .crumbs button[aria-current="page"] { color:var(--ink); font-weight:650; pointer-events:none }
+    .crumbs .sep { opacity:.5; user-select:none }
+
+    .status {
+      padding:.7rem .9rem;
+      border-radius:.9rem;
+      font-size:.88rem;
+      margin-bottom:.75rem;
+      background:var(--card);
+      border:.5px solid var(--line);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:.6rem;
+      flex-wrap:wrap;
+    }
+    .status[hidden] { display:none }
+    .status[data-tone="warn"] { background:var(--warn-bg); color:var(--warn-ink) }
+    .status[data-tone="danger"] { background:var(--danger-bg); color:var(--danger-ink) }
+    .status[data-tone="ok"] { background:var(--ok-bg); color:var(--ok-ink) }
+
+    .batch-bar {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:.5rem;
+      flex-wrap:wrap;
+      padding:.65rem .85rem;
+      border-radius:.9rem;
+      background:var(--accent-soft);
+      margin-bottom:.75rem;
+      font-size:.88rem;
+    }
+    .batch-bar[hidden] { display:none }
+    .batch-actions { display:flex; gap:.4rem; flex-wrap:wrap }
+    .batch-actions button { min-height:36px; padding:.3rem .7rem; font-size:.85rem }
+
+    .list-section { padding:0; overflow:hidden }
+    .item-list { list-style:none; margin:0; padding:0 }
+    .item-row {
+      display:flex;
+      align-items:center;
+      gap:.7rem;
+      padding:.75rem .95rem;
+      border-bottom:.5px solid var(--line);
+      min-height:60px;
+    }
+    .item-row:last-child { border-bottom:0 }
+    .item-main {
+      flex:1;
+      min-width:0;
+      display:flex;
+      align-items:center;
+      gap:.7rem;
+      background:transparent;
+      border:0;
+      padding:0;
+      min-height:44px;
+      text-align:left;
+      justify-content:flex-start;
+      font-weight:400;
+    }
+    .item-check {
+      width:20px;
+      height:20px;
+      min-height:20px;
+      accent-color:var(--accent);
+      flex:0 0 auto;
+      cursor:pointer;
+    }
+    .badge {
+      width:38px;
+      height:38px;
+      border-radius:.72rem;
+      flex:0 0 auto;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size:.72rem;
+      font-weight:700;
+      letter-spacing:.02em;
+      background:var(--field);
+      color:var(--muted);
+      text-transform:uppercase;
+    }
+    .badge.folder { background:var(--folder-bg); color:var(--folder-ink); font-size:1.05rem }
+    .item-text { flex:1; min-width:0 }
+    .item-name {
+      font-size:.94rem;
+      font-weight:580;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+    .item-meta {
+      font-size:.78rem;
+      color:var(--muted);
+      margin-top:.12rem;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+    .item-more {
+      flex:0 0 auto;
+      min-width:38px;
+      min-height:38px;
+      padding:0 .55rem;
+      border-radius:.65rem;
+      background:var(--field);
+      border:.5px solid var(--line);
+      font-size:.86rem;
+    }
+    .empty {
+      padding:2.2rem 1rem;
+      text-align:center;
+      color:var(--muted);
+      font-size:.92rem;
+    }
+    .more-wrap { padding:.75rem; text-align:center; border-top:.5px solid var(--line) }
+    .more-wrap button { width:100%; max-width:16rem }
+
+    .overlay {
+      position:fixed;
+      inset:0;
+      background:var(--scrim);
+      display:flex;
+      align-items:flex-end;
+      justify-content:center;
+      padding:.75rem;
+      z-index:40;
+    }
+    .overlay[hidden] { display:none }
+    .sheet {
+      width:100%;
+      max-width:32rem;
+      background:var(--card);
+      border-radius:1.25rem;
+      border:.5px solid var(--line);
+      padding:1rem 1.05rem 1.1rem;
+      max-height:82vh;
+      overflow:auto;
+      box-shadow:0 12px 32px rgba(0,0,0,.22);
+    }
+    @media (min-width:600px) {
+      .overlay { align-items:center }
+    }
+    .sheet h2 { margin:0 0 .35rem; font-size:1.02rem; font-weight:680; word-break:break-word }
+    .sheet p { margin:0 0 .8rem; font-size:.86rem; color:var(--muted) }
+    .sheet p.sheet-error { margin:.45rem 0 0; font-size:.82rem; color:var(--danger) }
+    .sheet-actions { display:flex; flex-direction:column; gap:.5rem; margin-top:.65rem }
+    .sheet-actions button { width:100%; justify-content:center }
+    .sheet-row { display:flex; gap:.5rem; justify-content:flex-end; margin-top:.85rem }
+    .dir-list { list-style:none; margin:.65rem 0; padding:0; border:.5px solid var(--line); border-radius:.8rem; max-height:40vh; overflow:auto }
+    .dir-list li { border-bottom:.5px solid var(--line) }
+    .dir-list li:last-child { border-bottom:0 }
+    .dir-list button {
+      width:100%;
+      border:0;
+      border-radius:0;
+      background:transparent;
+      justify-content:flex-start;
+      padding:.6rem .8rem;
+      font-weight:500;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <div id="statusBox" class="status" role="status" aria-live="polite" hidden>
+    <span id="statusText"></span>
+    <button id="authLoginBtn" class="primary" type="button" hidden data-copy="login">前往登录学习通</button>
+    <button id="retryBtn" type="button" hidden data-copy="retry">重试</button>
+  </div>
+
+  <section>
+    <div class="header-top">
+      <div class="tabs" role="tablist">
+        <button id="tabPersonal" type="button" role="tab" aria-selected="true" data-copy="tabPersonal">我的云盘</button>
+        <button id="tabRecycle" type="button" role="tab" aria-selected="false" data-copy="tabRecycle">回收站</button>
+      </div>
+      <button id="refreshBtn" class="compact" type="button" data-copy="refresh">刷新</button>
+    </div>
+
+    <div id="capacityBox" class="capacity" hidden>
+      <div class="cap-row">
+        <span id="accountText"></span>
+        <span id="capacityText"></span>
+      </div>
+      <div class="cap-track"><div id="capacityFill" class="cap-fill"></div></div>
+    </div>
+
+    <div id="personalToolbar" class="toolbar">
+      <button id="uploadBtn" class="primary" type="button" data-copy="upload">上传文件</button>
+      <button id="mkdirBtn" type="button" data-copy="mkdir">新建文件夹</button>
+      <button id="selectToggleBtn" class="compact" type="button" data-copy="select">多选</button>
+    </div>
+
+    <div id="recycleToolbar" class="toolbar" hidden>
+      <button id="recycleSelectBtn" class="compact" type="button" data-copy="select">多选</button>
+      <button id="emptyRecycleBtn" class="danger" type="button" data-copy="emptyRecycle">清空回收站</button>
+    </div>
+  </section>
+
+  <section id="navSection">
+    <form id="searchForm" class="search-row">
+      <input id="searchInput" type="search" maxlength="100" autocomplete="off" placeholder="搜索云盘文件或文件夹">
+      <button id="searchBtn" class="compact" type="submit" data-copy="search">搜索</button>
+      <button id="clearSearchBtn" class="compact" type="button" hidden data-copy="clear">清除</button>
+    </form>
+    <nav id="breadcrumbs" class="crumbs" aria-label="Breadcrumb"></nav>
+  </section>
+
+  <div id="batchBar" class="batch-bar" hidden>
+    <span id="batchCount"></span>
+    <div id="batchActions" class="batch-actions"></div>
+  </div>
+
+  <section class="list-section">
+    <ul id="itemList" class="item-list"></ul>
+    <div id="emptyState" class="empty" hidden></div>
+    <div id="moreWrap" class="more-wrap" hidden>
+      <button id="loadMoreBtn" type="button" data-copy="loadMore">加载更多</button>
+    </div>
+  </section>
+</main>
+
+<div id="overlay" class="overlay" hidden>
+  <div id="sheet" class="sheet" role="dialog" aria-modal="true"></div>
+</div>
+
+<script>
+  "use strict";
+  const en = /^en\b/i.test(navigator.language);
+  const t = (zh, enText) => (en ? enText : zh);
+  const copy = {
+    title: t("学习通云盘", "Chaoxing CloudDisk"),
+    tabPersonal: t("我的云盘", "My Drive"),
+    tabRecycle: t("回收站", "Recycle Bin"),
+    refresh: t("刷新", "Refresh"),
+    upload: t("上传文件", "Upload"),
+    mkdir: t("新建文件夹", "New Folder"),
+    select: t("多选", "Select"),
+    doneSelect: t("完成", "Done"),
+    emptyRecycle: t("清空回收站", "Empty Bin"),
+    search: t("搜索", "Search"),
+    clear: t("清除", "Clear"),
+    loadMore: t("加载更多", "Load More"),
+    login: t("前往登录学习通", "Sign in to Chaoxing"),
+    retry: t("重试", "Retry"),
+    rootName: t("全部文件", "All Files"),
+    searchPlaceholder: t("搜索云盘文件或文件夹", "Search files or folders"),
+  };
+  if (en) {
+    if (document.documentElement) document.documentElement.lang = "en";
+    document.title = copy.title;
+  }
+  const el = (id) => document.getElementById(id);
+  for (const node of document.querySelectorAll("[data-copy]")) {
+    const key = node.dataset.copy;
+    if (key && copy[key]) node.textContent = copy[key];
+  }
+  el("searchInput").placeholder = copy.searchPlaceholder;
+
+  const bridge = window.eleconPage;
+  const state = {
+    tab: "personal", // "personal" | "recycle"
+    crumbs: [{ id: "", name: copy.rootName, shareId: "", shareOwner: "", isSharedRoot: false }],
+    rootDirId: "",
+    searchKw: "",
+    items: [],
+    page: 1,
+    hasMore: false,
+    capacity: null,
+    accountLabel: "",
+    busy: false,
+    selecting: false,
+    selectedIds: new Set(),
+  };
+
+  function formatBytes(bytes) {
+    const n = Number(bytes);
+    if (!Number.isFinite(n) || n <= 0) return "0 B";
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let val = n;
+    let idx = 0;
+    while (val >= 1024 && idx < units.length - 1) {
+      val /= 1024;
+      idx++;
+    }
+    return (idx === 0 ? String(Math.round(val)) : val.toFixed(val >= 100 ? 0 : 1)) + " " + units[idx];
+  }
+
+  function formatDate(raw) {
+    if (!raw) return "";
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return String(raw).slice(0, 16);
+    const pad = (x) => String(x).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function currentFolder() {
+    return state.crumbs[state.crumbs.length - 1];
+  }
+
+  function setStatus(text, { tone = "", showLogin = false, showRetry = false } = {}) {
+    const box = el("statusBox");
+    el("statusText").textContent = text || "";
+    box.dataset.tone = tone;
+    el("authLoginBtn").hidden = !showLogin;
+    el("retryBtn").hidden = !showRetry;
+    box.hidden = !text;
+  }
+
+  function clearStatus() {
+    setStatus("");
+  }
+
+  function setBusy(flag, statusMessage) {
+    state.busy = flag;
+    for (const id of [
+      "tabPersonal",
+      "tabRecycle",
+      "refreshBtn",
+      "uploadBtn",
+      "mkdirBtn",
+      "selectToggleBtn",
+      "recycleSelectBtn",
+      "emptyRecycleBtn",
+      "searchInput",
+      "searchBtn",
+      "clearSearchBtn",
+      "loadMoreBtn",
+      "authLoginBtn",
+      "retryBtn",
+    ]) {
+      const node = el(id);
+      if (node) node.disabled = flag;
+    }
+    if (statusMessage) setStatus(statusMessage);
+  }
+
+  function describeError(error) {
+    const code = String(error?.message || error || "");
+    if (
+      code === "session_interaction_required" ||
+      code === "session_derivation_blocked"
+    ) {
+      return {
+        text: t(
+          "请先点击右上角账号图标（或前往「设置 → 服务账号」）登录校园统一认证 / 学习通，然后点击重试。",
+          "Sign in via the top-right Accounts button (or Settings → Accounts) first, then tap Retry.",
+        ),
+        tone: "warn",
+        showRetry: true,
+      };
+    }
+    if (code === "authentication_required") {
+      return {
+        text: t("学习通会话未连接或已过期，请登录后重试。", "Chaoxing session is signed out or expired. Please sign in."),
+        tone: "warn",
+        showLogin: true,
+      };
+    }
+    if (code === "invocation_cancelled" || code === "input_cancelled") {
+      return { text: t("操作已取消。", "Operation cancelled."), tone: "" };
+    }
+    if (code === "page_busy" || code === "file_transfer_busy") {
+      return { text: t("当前已有操作正在进行，请稍候。", "Another operation is already running."), tone: "warn" };
+    }
+    if (code === "network_denied") {
+      return { text: t("请求目标不在包声明的域名白名单内。", "Target origin is not permitted by package manifest."), tone: "danger" };
+    }
+    if (code === "file_transfer_limit" || code === "response_body_limit") {
+      return { text: t("文件大小超过传输上限（256 MB）。", "File exceeds the 256 MB transfer limit."), tone: "warn" };
+    }
+    if (code === "request_timeout" || code === "wall_timeout") {
+      return { text: t("请求超时，请检查网络后重试。", "Request timed out. Check network and retry."), tone: "warn", showRetry: true };
+    }
+    return {
+      text: t(`请求失败（${code || "unknown"}），请稍后重试。`, `Request failed (${code || "unknown"}). Please retry.`),
+      tone: "danger",
+      showRetry: true,
+    };
+  }
+
+  async function runQuery(query, payload = {}) {
+    const res = await bridge.query("page.query", {
+      query,
+      input: JSON.stringify(payload),
+    });
+    return res?.data ?? res;
+  }
+
+  async function runAction(action, payload = {}) {
+    return await bridge.invoke(action, JSON.stringify(payload));
+  }
+
+  function renderHeader() {
+    const isPersonal = state.tab === "personal";
+    const inSharedRoot = isPersonal && Boolean(currentFolder().isSharedRoot);
+    el("tabPersonal").setAttribute("aria-selected", String(isPersonal));
+    el("tabRecycle").setAttribute("aria-selected", String(!isPersonal));
+    el("personalToolbar").hidden = !isPersonal || inSharedRoot;
+    el("recycleToolbar").hidden = isPersonal;
+    el("navSection").hidden = !isPersonal;
+    el("searchForm").hidden = !isPersonal || inSharedRoot;
+    el("selectToggleBtn").textContent = state.selecting ? copy.doneSelect : copy.select;
+    el("recycleSelectBtn").textContent = state.selecting ? copy.doneSelect : copy.select;
+    el("clearSearchBtn").hidden = !state.searchKw;
+
+    const capBox = el("capacityBox");
+    if (state.capacity && state.capacity.totalBytes > 0) {
+      const pct = Math.min(100, Math.round((state.capacity.usedBytes / state.capacity.totalBytes) * 100));
+      el("accountText").textContent = state.accountLabel || t("个人云盘空间", "Personal storage");
+      el("capacityText").textContent = `${formatBytes(state.capacity.usedBytes)} / ${formatBytes(state.capacity.totalBytes)} (${pct}%)`;
+      el("capacityFill").style.width = `${pct}%`;
+      capBox.hidden = false;
+    } else if (state.accountLabel) {
+      el("accountText").textContent = state.accountLabel;
+      el("capacityText").textContent = "";
+      el("capacityFill").style.width = "0";
+      capBox.hidden = false;
+    } else {
+      capBox.hidden = true;
+    }
+  }
+
+  function renderBreadcrumbs() {
+    const nav = el("breadcrumbs");
+    nav.textContent = "";
+    if (state.searchKw) {
+      const span = document.createElement("span");
+      span.textContent = t(`搜索：“${state.searchKw}”`, `Search: "${state.searchKw}"`);
+      nav.appendChild(span);
+      return;
+    }
+    state.crumbs.forEach((crumb, idx) => {
+      if (idx > 0) {
+        const sep = document.createElement("span");
+        sep.className = "sep";
+        sep.textContent = "/";
+        nav.appendChild(sep);
+      }
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = crumb.name;
+      if (idx === state.crumbs.length - 1) {
+        btn.setAttribute("aria-current", "page");
+      } else {
+        btn.addEventListener("click", () => {
+          if (state.busy) return;
+          state.crumbs = state.crumbs.slice(0, idx + 1);
+          state.selecting = false;
+          state.selectedIds.clear();
+          void loadCurrent(true);
+        });
+      }
+      nav.appendChild(btn);
+    });
+  }
+
+  function renderBatchBar() {
+    const bar = el("batchBar");
+    if (!state.selecting) {
+      bar.hidden = true;
+      return;
+    }
+    bar.hidden = false;
+    const count = state.selectedIds.size;
+    el("batchCount").textContent = t(`已选择 ${count} 项`, `${count} selected`);
+    const actions = el("batchActions");
+    actions.textContent = "";
+
+    const addBtn = (label, cls, disabled, onClick) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      if (cls) btn.className = cls;
+      btn.disabled = disabled || state.busy;
+      btn.textContent = label;
+      btn.addEventListener("click", onClick);
+      actions.appendChild(btn);
+    };
+
+    if (state.tab === "personal") {
+      addBtn(t("移动到…", "Move"), "", count === 0, () => openMoveDialog([...state.selectedIds]));
+      addBtn(t("删除", "Delete"), "danger", count === 0, () => confirmDelete([...state.selectedIds], false));
+    } else {
+      addBtn(t("恢复", "Restore"), "primary", count === 0, () => void executeRecycleRestore([...state.selectedIds]));
+      addBtn(t("彻底删除", "Delete Forever"), "danger", count === 0, () => confirmDelete([...state.selectedIds], true));
+    }
+  }
+
+  function badgeText(item) {
+    if (item.isFolder) return "📁";
+    const s = (item.suffix || "").toUpperCase();
+    return s ? s.slice(0, 4) : "FILE";
+  }
+
+  function renderList() {
+    renderHeader();
+    renderBreadcrumbs();
+    renderBatchBar();
+
+    const list = el("itemList");
+    const empty = el("emptyState");
+    list.textContent = "";
+    el("moreWrap").hidden = !state.hasMore;
+
+    if (state.items.length === 0) {
+      empty.hidden = false;
+      empty.textContent = state.busy
+        ? t("正在加载…", "Loading…")
+        : state.tab === "recycle"
+          ? t("回收站为空。", "Recycle bin is empty.")
+          : state.searchKw
+            ? t("没有匹配的文件或文件夹。", "No matching files or folders.")
+            : t("此文件夹暂无内容。", "This folder is empty.");
+      return;
+    }
+    empty.hidden = true;
+
+    for (const item of state.items) {
+      const li = document.createElement("li");
+      li.className = "item-row";
+
+      if (state.selecting && item.resid) {
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.className = "item-check";
+        cb.checked = state.selectedIds.has(item.resid);
+        cb.addEventListener("change", () => {
+          if (cb.checked) state.selectedIds.add(item.resid);
+          else state.selectedIds.delete(item.resid);
+          renderBatchBar();
+        });
+        li.appendChild(cb);
+      }
+
+      const mainBtn = document.createElement("button");
+      mainBtn.type = "button";
+      mainBtn.className = "item-main";
+      mainBtn.disabled = state.busy;
+
+      const badge = document.createElement("span");
+      badge.className = item.isFolder ? "badge folder" : "badge";
+      badge.textContent = badgeText(item);
+
+      const textWrap = document.createElement("div");
+      textWrap.className = "item-text";
+      const nameDiv = document.createElement("div");
+      nameDiv.className = "item-name";
+      nameDiv.textContent = item.name;
+      const metaDiv = document.createElement("div");
+      metaDiv.className = "item-meta";
+      const metaParts = [];
+      if (item.isFolder) metaParts.push(t("文件夹", "Folder"));
+      else metaParts.push(formatBytes(item.size));
+      if (item.modifiedAt) metaParts.push(formatDate(item.modifiedAt));
+      metaDiv.textContent = metaParts.join(" · ");
+
+      textWrap.appendChild(nameDiv);
+      textWrap.appendChild(metaDiv);
+      mainBtn.appendChild(badge);
+      mainBtn.appendChild(textWrap);
+
+      mainBtn.addEventListener("click", () => {
+        if (state.busy) return;
+        if (state.selecting && item.resid) {
+          if (state.selectedIds.has(item.resid)) state.selectedIds.delete(item.resid);
+          else state.selectedIds.add(item.resid);
+          renderList();
+          return;
+        }
+        if (state.tab === "recycle") {
+          openRecycleItemSheet(item);
+          return;
+        }
+        if (item.isFolder && item.resid) {
+          state.searchKw = "";
+          el("searchInput").value = "";
+          const cur = currentFolder();
+          const isSharedRoot = Boolean(item.isSharedRoot) || item.resid === "-1000";
+          const nextShareId = isSharedRoot ? "" : item.shareId || cur.shareId || "";
+          const nextShareOwner = isSharedRoot ? "" : item.shareOwner || cur.shareOwner || "";
+          state.crumbs.push({
+            id: item.resid,
+            name: item.name,
+            shareId: nextShareId,
+            shareOwner: nextShareOwner,
+            isSharedRoot,
+          });
+          void loadCurrent(true);
+        } else {
+          openItemSheet(item);
+        }
+      });
+
+      li.appendChild(mainBtn);
+
+      if (!state.selecting && !item.isSharedRoot && item.resid !== "-1000") {
+        const moreBtn = document.createElement("button");
+        moreBtn.type = "button";
+        moreBtn.className = "item-more";
+        moreBtn.textContent = "⋯";
+        moreBtn.setAttribute("aria-label", t(`更多操作：${item.name}`, `Actions for ${item.name}`));
+        moreBtn.disabled = state.busy;
+        moreBtn.addEventListener("click", () => {
+          if (state.busy) return;
+          if (state.tab === "recycle") openRecycleItemSheet(item);
+          else openItemSheet(item);
+        });
+        li.appendChild(moreBtn);
+      }
+
+      list.appendChild(li);
+    }
+  }
+
+  let sheetGeneration = 0;
+
+  function closeSheet() {
+    sheetGeneration += 1;
+    el("overlay").hidden = true;
+    el("sheet").textContent = "";
+  }
+
+  el("overlay").addEventListener("click", (event) => {
+    if (event.target === el("overlay") && !state.busy) closeSheet();
+  });
+
+  function openSheet(renderFn) {
+    sheetGeneration += 1;
+    const sheet = el("sheet");
+    sheet.textContent = "";
+    renderFn(sheet);
+    el("overlay").hidden = false;
+    return sheetGeneration;
+  }
+
+  function openItemSheet(item) {
+    openSheet((sheet) => {
+      const h2 = document.createElement("h2");
+      h2.textContent = item.name;
+      const p = document.createElement("p");
+      p.textContent = item.isFolder
+        ? t("文件夹", "Folder")
+        : [formatBytes(item.size), formatDate(item.modifiedAt)].filter(Boolean).join(" · ");
+      sheet.appendChild(h2);
+      sheet.appendChild(p);
+
+      const actions = document.createElement("div");
+      actions.className = "sheet-actions";
+      const add = (label, cls, onClick) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        if (cls) btn.className = cls;
+        btn.textContent = label;
+        btn.addEventListener("click", () => {
+          closeSheet();
+          onClick();
+        });
+        actions.appendChild(btn);
+      };
+
+      if (item.isFolder && item.resid) {
+        add(t("打开文件夹", "Open Folder"), "primary", () => {
+          state.searchKw = "";
+          el("searchInput").value = "";
+          const cur = currentFolder();
+          const isSharedRoot = Boolean(item.isSharedRoot) || item.resid === "-1000";
+          const nextShareId = isSharedRoot ? "" : item.shareId || cur.shareId || "";
+          const nextShareOwner = isSharedRoot ? "" : item.shareOwner || cur.shareOwner || "";
+          state.crumbs.push({
+            id: item.resid,
+            name: item.name,
+            shareId: nextShareId,
+            shareOwner: nextShareOwner,
+            isSharedRoot,
+          });
+          void loadCurrent(true);
+        });
+      } else {
+        if (!item.forbidDownload && (item.resid || item.objectId)) {
+          add(t("下载并保存", "Download & Save"), "primary", () => void executeDownload(item));
+        }
+        if (item.objectId) {
+          add(t("在线预览", "Preview Online"), "", () => void executePreview(item));
+        }
+      }
+      if (item.resid && !item.isSharedRoot && item.resid !== "-1000") {
+        add(t("重命名", "Rename"), "", () => openRenameDialog(item));
+        if (!currentFolder().isSharedRoot) {
+          add(t("移动到…", "Move to…"), "", () => openMoveDialog([item.resid]));
+        }
+        add(t("移入回收站", "Move to Recycle Bin"), "danger", () => confirmDelete([item.resid], false, item.name));
+      }
+      add(t("取消", "Cancel"), "ghost", () => {});
+      sheet.appendChild(actions);
+    });
+  }
+
+  function openRecycleItemSheet(item) {
+    openSheet((sheet) => {
+      const h2 = document.createElement("h2");
+      h2.textContent = item.name;
+      const p = document.createElement("p");
+      p.textContent = t("回收站项目", "Recycle bin item");
+      sheet.appendChild(h2);
+      sheet.appendChild(p);
+
+      const actions = document.createElement("div");
+      actions.className = "sheet-actions";
+      const add = (label, cls, onClick) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        if (cls) btn.className = cls;
+        btn.textContent = label;
+        btn.addEventListener("click", () => {
+          closeSheet();
+          onClick();
+        });
+        actions.appendChild(btn);
+      };
+      if (item.resid) {
+        add(t("恢复到云盘", "Restore"), "primary", () => void executeRecycleRestore([item.resid]));
+        add(t("彻底删除", "Delete Permanently"), "danger", () => confirmDelete([item.resid], true, item.name));
+      }
+      add(t("取消", "Cancel"), "ghost", () => {});
+      sheet.appendChild(actions);
+    });
+  }
+
+  function openTextPrompt({ title, description, initialValue = "", confirmLabel, onSubmit }) {
+    openSheet((sheet) => {
+      const h2 = document.createElement("h2");
+      h2.textContent = title;
+      sheet.appendChild(h2);
+      if (description) {
+        const p = document.createElement("p");
+        p.textContent = description;
+        sheet.appendChild(p);
+      }
+      const form = document.createElement("form");
+      const input = document.createElement("input");
+      input.type = "text";
+      input.maxLength = 128;
+      input.autocomplete = "off";
+      input.value = initialValue;
+      form.appendChild(input);
+
+      const errEl = document.createElement("p");
+      errEl.className = "sheet-error";
+      errEl.hidden = true;
+      form.appendChild(errEl);
+
+      const row = document.createElement("div");
+      row.className = "sheet-row";
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.textContent = t("取消", "Cancel");
+      cancelBtn.addEventListener("click", closeSheet);
+      const okBtn = document.createElement("button");
+      okBtn.type = "submit";
+      okBtn.className = "primary";
+      okBtn.textContent = confirmLabel;
+      row.appendChild(cancelBtn);
+      row.appendChild(okBtn);
+      form.appendChild(row);
+
+      input.addEventListener("input", () => {
+        if (!errEl.hidden) {
+          errEl.textContent = "";
+          errEl.hidden = true;
+        }
+      });
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const value = input.value.trim();
+        if (!value || /[/\\]/.test(value)) {
+          errEl.textContent = t("名称不能为空且不能包含 / 或 \\。", "Name cannot be empty or contain / or \\.");
+          errEl.hidden = false;
+          return;
+        }
+        closeSheet();
+        onSubmit(value);
+      });
+      sheet.appendChild(form);
+      setTimeout(() => input.focus(), 20);
+    });
+  }
+
+  function openMkdirDialog() {
+    openTextPrompt({
+      title: t("新建文件夹", "New Folder"),
+      description: t(`将在「${currentFolder().name}」下创建`, `Will be created inside "${currentFolder().name}"`),
+      confirmLabel: t("创建", "Create"),
+      onSubmit: (name) => void executeMkdir(name),
+    });
+  }
+
+  function openRenameDialog(item) {
+    openTextPrompt({
+      title: t("重命名", "Rename"),
+      initialValue: item.name,
+      confirmLabel: t("保存", "Save"),
+      onSubmit: (name) => void executeRename(item.resid, name),
+    });
+  }
+
+  function confirmDelete(resids, permanent, singleName) {
+    openSheet((sheet) => {
+      const h2 = document.createElement("h2");
+      h2.textContent = permanent ? t("彻底删除确认", "Delete Permanently") : t("移入回收站", "Move to Recycle Bin");
+      const p = document.createElement("p");
+      const target = singleName ? `「${singleName}」` : t(`${resids.length} 项内容`, `${resids.length} items`);
+      p.textContent = permanent
+        ? t(`确定彻底删除 ${target} 吗？删除后无法恢复。`, `Permanently delete ${target}? This cannot be undone.`)
+        : t(`确定将 ${target} 移入回收站吗？`, `Move ${target} to Recycle Bin?`);
+      sheet.appendChild(h2);
+      sheet.appendChild(p);
+      const row = document.createElement("div");
+      row.className = "sheet-row";
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.textContent = t("取消", "Cancel");
+      cancelBtn.addEventListener("click", closeSheet);
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "danger";
+      delBtn.textContent = permanent ? t("彻底删除", "Delete Forever") : t("移入回收站", "Delete");
+      delBtn.addEventListener("click", () => {
+        closeSheet();
+        if (permanent) void executeRecycleDelete(resids);
+        else void executeDelete(resids);
+      });
+      row.appendChild(cancelBtn);
+      row.appendChild(delBtn);
+      sheet.appendChild(row);
+    });
+  }
+
+  function confirmEmptyRecycle() {
+    openSheet((sheet) => {
+      const h2 = document.createElement("h2");
+      h2.textContent = t("清空回收站", "Empty Recycle Bin");
+      const p = document.createElement("p");
+      p.textContent = t("确定永久清空回收站中的所有文件吗？此操作无法撤销。", "Permanently delete everything in the recycle bin? This cannot be undone.");
+      sheet.appendChild(h2);
+      sheet.appendChild(p);
+      const row = document.createElement("div");
+      row.className = "sheet-row";
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.textContent = t("取消", "Cancel");
+      cancelBtn.addEventListener("click", closeSheet);
+      const okBtn = document.createElement("button");
+      okBtn.type = "button";
+      okBtn.className = "danger";
+      okBtn.textContent = t("确认清空", "Empty Bin");
+      okBtn.addEventListener("click", () => {
+        closeSheet();
+        void executeRecycleEmpty();
+      });
+      row.appendChild(cancelBtn);
+      row.appendChild(okBtn);
+      sheet.appendChild(row);
+    });
+  }
+
+  function openMoveDialog(resids) {
+    const movingSet = new Set(resids);
+    const activeShareId = currentFolder().shareId || "";
+    const sharedRootCrumb = activeShareId
+      ? state.crumbs.find((c) => c.shareId === activeShareId) || currentFolder()
+      : null;
+    const picker = {
+      crumbs: sharedRootCrumb
+        ? [{ id: sharedRootCrumb.id, name: sharedRootCrumb.name }]
+        : [{ id: "", name: copy.rootName }],
+      dirs: [],
+      loading: true,
+      error: "",
+      requestSeq: 0,
+      sheetToken: 0,
+    };
+
+    async function loadPickerDirs() {
+      const seq = ++picker.requestSeq;
+      picker.loading = true;
+      picker.error = "";
+      renderPicker();
+      const expectedSheet = picker.sheetToken;
+      try {
+        const cur = picker.crumbs[picker.crumbs.length - 1];
+        const data = await runQuery("clouddisk.dirs", {
+          fldid: cur.id,
+          ...(activeShareId ? { shareId: activeShareId } : {}),
+          page: 1,
+          size: 100,
+        });
+        if (seq !== picker.requestSeq || sheetGeneration !== expectedSheet) return;
+        picker.dirs = (data?.items || []).filter((d) => d.resid && !movingSet.has(d.resid));
+      } catch (error) {
+        if (seq !== picker.requestSeq || sheetGeneration !== expectedSheet) return;
+        picker.error = describeError(error).text;
+        picker.dirs = [];
+      } finally {
+        if (seq === picker.requestSeq && sheetGeneration === expectedSheet) {
+          picker.loading = false;
+          renderPicker();
+        }
+      }
+    }
+
+    function renderPicker() {
+      picker.sheetToken = openSheet((sheet) => {
+        const cur = picker.crumbs[picker.crumbs.length - 1];
+        const h2 = document.createElement("h2");
+        h2.textContent = t(`移动 ${resids.length} 项到…`, `Move ${resids.length} item(s) to…`);
+        sheet.appendChild(h2);
+
+        const crumbsEl = document.createElement("div");
+        crumbsEl.className = "crumbs";
+        picker.crumbs.forEach((c, idx) => {
+          if (idx > 0) {
+            const sep = document.createElement("span");
+            sep.className = "sep";
+            sep.textContent = "/";
+            crumbsEl.appendChild(sep);
+          }
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = c.name;
+          if (idx === picker.crumbs.length - 1) btn.setAttribute("aria-current", "page");
+          else {
+            btn.addEventListener("click", () => {
+              picker.crumbs = picker.crumbs.slice(0, idx + 1);
+              void loadPickerDirs();
+            });
+          }
+          crumbsEl.appendChild(btn);
+        });
+        sheet.appendChild(crumbsEl);
+
+        if (picker.loading) {
+          const p = document.createElement("p");
+          p.textContent = t("正在读取目录…", "Loading folders…");
+          sheet.appendChild(p);
+        } else if (picker.error) {
+          const p = document.createElement("p");
+          p.textContent = picker.error;
+          sheet.appendChild(p);
+        } else if (picker.dirs.length === 0) {
+          const p = document.createElement("p");
+          p.textContent = t("此目录下没有子文件夹。", "No subfolders here.");
+          sheet.appendChild(p);
+        } else {
+          const ul = document.createElement("ul");
+          ul.className = "dir-list";
+          for (const dir of picker.dirs) {
+            const li = document.createElement("li");
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.textContent = `📁 ${dir.name}`;
+            btn.addEventListener("click", () => {
+              picker.crumbs.push({ id: dir.resid, name: dir.name });
+              void loadPickerDirs();
+            });
+            li.appendChild(btn);
+            ul.appendChild(li);
+          }
+          sheet.appendChild(ul);
+        }
+
+        const row = document.createElement("div");
+        row.className = "sheet-row";
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.textContent = t("取消", "Cancel");
+        cancelBtn.addEventListener("click", closeSheet);
+        const moveBtn = document.createElement("button");
+        moveBtn.type = "button";
+        moveBtn.className = "primary";
+        moveBtn.disabled = picker.loading;
+        moveBtn.textContent = t(`移动到「${cur.name}」`, `Move to "${cur.name}"`);
+        moveBtn.addEventListener("click", () => {
+          closeSheet();
+          void executeMove(resids, cur.id || state.rootDirId || "0");
+        });
+        row.appendChild(cancelBtn);
+        row.appendChild(moveBtn);
+        sheet.appendChild(row);
+      });
+    }
+
+    void loadPickerDirs();
+  }
+
+  async function loadCurrent(reset = true, { preserveStatus = false } = {}) {
+    if (state.busy) return;
+    const targetPage = reset ? 1 : state.page + 1;
+    if (reset) {
+      state.page = 1;
+      state.items = [];
+      state.hasMore = false;
+    }
+    setBusy(true, preserveStatus ? "" : t("正在加载云盘内容…", "Loading CloudDisk…"));
+    renderList();
+    try {
+      let data;
+      const cur = currentFolder();
+      if (state.tab === "recycle") {
+        data = await runQuery("clouddisk.recycle.list", { page: targetPage, size: 50 });
+      } else if (state.searchKw && !cur.isSharedRoot) {
+        data = await runQuery("clouddisk.search", {
+          kw: state.searchKw,
+          fldid: cur.id,
+          ...(cur.shareId ? { shareId: cur.shareId } : {}),
+          page: targetPage,
+          size: 50,
+        });
+      } else {
+        data = await runQuery("clouddisk.list", {
+          fldid: cur.id,
+          ...(cur.shareId ? { shareId: cur.shareId } : {}),
+          page: targetPage,
+          size: 50,
+          includeInfo: reset && state.capacity === null,
+        });
+      }
+      if (data?.capacity) state.capacity = data.capacity;
+      if (!cur.id) {
+        const nextRoot = data?.curDir || data?.capacity?.rootId || "";
+        if (nextRoot) state.rootDirId = String(nextRoot);
+      }
+      if (cur.shareId && data?.shareOwner && !cur.shareOwner) {
+        cur.shareOwner = String(data.shareOwner);
+      }
+      if (typeof data?.accountLabel === "string" && data.accountLabel) state.accountLabel = data.accountLabel;
+      const incoming = Array.isArray(data?.items) ? data.items : [];
+      state.page = targetPage;
+      state.items = reset ? incoming : [...state.items, ...incoming];
+      state.hasMore = Boolean(data?.hasMore);
+      if (!preserveStatus) clearStatus();
+    } catch (error) {
+      const info = describeError(error);
+      setStatus(info.text, info);
+    } finally {
+      setBusy(false);
+      renderList();
+    }
+  }
+
+  async function executeAction(action, payload, busyMsg, okMsg, { refreshAfter = true } = {}) {
+    if (state.busy) return null;
+    setBusy(true, busyMsg);
+    renderList();
+    let res = null;
+    try {
+      res = await runAction(action, payload);
+      if (res?.status === "succeeded") {
+        state.selecting = false;
+        state.selectedIds.clear();
+        const text = typeof okMsg === "function" ? okMsg(res) : okMsg;
+        if (text) setStatus(text, { tone: "ok" });
+        else clearStatus();
+      } else if (res?.status === "cancelled") {
+        setStatus(t("操作已取消。", "Operation cancelled."));
+      } else {
+        const msg = res?.data?.msg;
+        setStatus(
+          msg
+            ? t(`操作未完成：${msg}`, `Action rejected: ${msg}`)
+            : t(`操作未完成（${res?.reason || res?.status || "unknown"}）。`, `Action failed (${res?.reason || res?.status || "unknown"}).`),
+          { tone: "warn" },
+        );
+      }
+    } catch (error) {
+      const info = describeError(error);
+      setStatus(info.text, info);
+      res = null;
+    } finally {
+      setBusy(false);
+      renderList();
+    }
+    if (refreshAfter && res?.status === "succeeded") {
+      await loadCurrent(true, { preserveStatus: true });
+    }
+    return res;
+  }
+
+  function executeMkdir(name) {
+    const cur = currentFolder();
+    return executeAction(
+      "clouddisk.mkdir",
+      {
+        name,
+        pntid: cur.id || state.rootDirId || "0",
+        ...(cur.shareId ? { shareId: cur.shareId } : {}),
+      },
+      t("正在创建文件夹…", "Creating folder…"),
+      t(`已创建文件夹「${name}」。`, `Folder "${name}" created.`),
+    );
+  }
+
+  function executeRename(resid, name) {
+    const cur = currentFolder();
+    return executeAction(
+      "clouddisk.rename",
+      { resid, name, ...(cur.shareId ? { shareId: cur.shareId } : {}) },
+      t("正在重命名…", "Renaming…"),
+      t(`已重命名为「${name}」。`, `Renamed to "${name}".`),
+    );
+  }
+
+  function executeMove(resids, targetFldId) {
+    const cur = currentFolder();
+    return executeAction(
+      "clouddisk.move",
+      {
+        resids,
+        targetFldId,
+        ...(cur.shareId ? { shareId: cur.shareId } : {}),
+        ...(state.rootDirId ? { rootDirId: state.rootDirId } : {}),
+      },
+      t("正在移动…", "Moving…"),
+      t(`已移动 ${resids.length} 项。`, `Moved ${resids.length} item(s).`),
+    );
+  }
+
+  function executeDelete(resids) {
+    const cur = currentFolder();
+    return executeAction(
+      "clouddisk.delete",
+      { resids, ...(cur.shareId ? { shareId: cur.shareId } : {}) },
+      t("正在移入回收站…", "Moving to recycle bin…"),
+      t(`已将 ${resids.length} 项移入回收站。`, `Moved ${resids.length} item(s) to recycle bin.`),
+    );
+  }
+
+  function executeRecycleRestore(resids) {
+    return executeAction(
+      "clouddisk.recycle.restore",
+      { resids },
+      t("正在恢复…", "Restoring…"),
+      t(`已恢复 ${resids.length} 项。`, `Restored ${resids.length} item(s).`),
+    );
+  }
+
+  function executeRecycleDelete(resids) {
+    return executeAction(
+      "clouddisk.recycle.delete",
+      { resids },
+      t("正在彻底删除…", "Deleting permanently…"),
+      t(`已彻底删除 ${resids.length} 项。`, `Permanently deleted ${resids.length} item(s).`),
+    );
+  }
+
+  function executeRecycleEmpty() {
+    return executeAction(
+      "clouddisk.recycle.empty",
+      {},
+      t("正在清空回收站…", "Emptying recycle bin…"),
+      t("回收站已清空。", "Recycle bin emptied."),
+    );
+  }
+
+  function executeUpload() {
+    const cur = currentFolder();
+    return executeAction(
+      "clouddisk.upload",
+      {
+        fldid: cur.id,
+        ...(cur.shareId ? { shareId: cur.shareId } : {}),
+        ...(!cur.id && state.rootDirId ? { rootDirId: state.rootDirId } : {}),
+      },
+      t("请在系统文件选择器中选择文件并等待上传…", "Choose a file to upload…"),
+      (res) => {
+        const name = res?.data?.file?.name || t("文件", "file");
+        return t(`已上传「${name}」。`, `Uploaded "${name}".`);
+      },
+    );
+  }
+
+  function executeDownload(item) {
+    const cur = currentFolder();
+    const shareOwner = item.shareOwner || cur.shareOwner || "";
+    return executeAction(
+      "clouddisk.download",
+      {
+        resid: item.resid,
+        objectId: item.objectId,
+        name: item.name,
+        ...(cur.shareId ? { shareId: cur.shareId } : {}),
+        ...(shareOwner ? { shareOwner } : {}),
+      },
+      t(`正在下载「${item.name}」…`, `Downloading "${item.name}"…`),
+      (res) => {
+        const sizeText = res?.data?.bytes ? `（${formatBytes(res.data.bytes)}）` : "";
+        return t(`已保存「${res?.data?.filename || item.name}」${sizeText}。`, `Saved "${res?.data?.filename || item.name}"${sizeText}.`);
+      },
+      { refreshAfter: false },
+    );
+  }
+
+  function executePreview(item) {
+    return executeAction(
+      "clouddisk.preview",
+      { objectId: item.objectId, name: item.name },
+      t(`正在打开预览「${item.name}」…`, `Opening preview for "${item.name}"…`),
+      "",
+      { refreshAfter: false },
+    );
+  }
+
+  function executeLogin() {
+    return executeAction(
+      "clouddisk.login",
+      {},
+      t("正在打开学习通登录…", "Opening Chaoxing sign-in…"),
+      t("学习通登录成功，正在加载云盘…", "Signed in to Chaoxing, loading CloudDisk…"),
+      { refreshAfter: true },
+    );
+  }
+
+  el("tabPersonal").addEventListener("click", () => {
+    if (state.busy || state.tab === "personal") return;
+    state.tab = "personal";
+    state.selecting = false;
+    state.selectedIds.clear();
+    void loadCurrent(true);
+  });
+  el("tabRecycle").addEventListener("click", () => {
+    if (state.busy || state.tab === "recycle") return;
+    state.tab = "recycle";
+    state.selecting = false;
+    state.selectedIds.clear();
+    void loadCurrent(true);
+  });
+  el("refreshBtn").addEventListener("click", () => {
+    state.capacity = null;
+    void loadCurrent(true);
+  });
+  el("retryBtn").addEventListener("click", () => void loadCurrent(true));
+  el("authLoginBtn").addEventListener("click", () => void executeLogin());
+  el("uploadBtn").addEventListener("click", () => void executeUpload());
+  el("mkdirBtn").addEventListener("click", () => openMkdirDialog());
+  el("emptyRecycleBtn").addEventListener("click", () => confirmEmptyRecycle());
+  for (const id of ["selectToggleBtn", "recycleSelectBtn"]) {
+    el(id).addEventListener("click", () => {
+      if (state.busy) return;
+      state.selecting = !state.selecting;
+      state.selectedIds.clear();
+      renderList();
+    });
+  }
+  el("searchForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (state.busy) return;
+    const kw = el("searchInput").value.trim();
+    state.searchKw = kw;
+    state.selecting = false;
+    state.selectedIds.clear();
+    void loadCurrent(true);
+  });
+  el("clearSearchBtn").addEventListener("click", () => {
+    if (state.busy) return;
+    state.searchKw = "";
+    el("searchInput").value = "";
+    void loadCurrent(true);
+  });
+  el("loadMoreBtn").addEventListener("click", () => {
+    if (state.busy || !state.hasMore) return;
+    void loadCurrent(false);
+  });
+
+  renderList();
+  void loadCurrent(true);
+</script>
+</body>
+</html>

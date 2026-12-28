@@ -1,0 +1,222 @@
+<!doctype html>
+<!-- Copyright 2026 elecon contributors. SPDX-License-Identifier: MPL-2.0 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>消息详情</title>
+  <style>
+    :root {
+      color-scheme:light dark;
+      font:100%/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Noto Sans CJK SC",sans-serif;
+      font-variant-numeric:tabular-nums;
+      --canvas:#F7F7F5;
+      --card:#FFFFFF;
+      --field:#EFECE6;
+      --ink:#18181B;
+      --muted:#525866;
+      --line:rgba(24,24,27,.08);
+      --control-line:rgba(24,24,27,.14);
+      --primary:#18181B;
+      --on-primary:#FFFFFF;
+      --badge-bg:#ECEAE4;
+      --badge-ink:#27272A
+    }
+    @media (prefers-color-scheme:dark) {
+      :root {
+        --canvas:#121316;
+        --card:#1A1C20;
+        --field:#23262C;
+        --ink:#F3F4F6;
+        --muted:#A8B0BC;
+        --line:rgba(243,244,246,.08);
+        --control-line:rgba(243,244,246,.14);
+        --primary:#F3F4F6;
+        --on-primary:#18181B;
+        --badge-bg:#2A2E37;
+        --badge-ink:#E5E7EB
+      }
+    }
+    * { box-sizing:border-box }
+    body { margin:0; background:var(--canvas); color:var(--ink); -webkit-font-smoothing:antialiased }
+    main { max-width:38rem; padding:1rem clamp(1rem,5vw,1.5rem) 2.5rem; margin:auto }
+    .card {
+      background:var(--card);
+      border:.5px solid var(--line);
+      border-radius:1.25rem;
+      padding:1.1rem 1.15rem;
+      margin-bottom:.75rem
+    }
+    .badge {
+      display:inline-block;
+      padding:.18rem .6rem;
+      border-radius:999px;
+      background:var(--badge-bg);
+      color:var(--badge-ink);
+      font-size:.78rem;
+      font-weight:600;
+      margin-bottom:.5rem
+    }
+    h1 {
+      margin:0;
+      font-size:1.15rem;
+      line-height:1.4;
+      font-weight:650;
+      word-break:break-word
+    }
+    .subtitle {
+      margin:.35rem 0 0;
+      font-size:.875rem;
+      color:var(--muted)
+    }
+    dl { margin:0 }
+    .meta-row {
+      display:flex;
+      justify-content:space-between;
+      gap:.75rem;
+      padding:.55rem 0;
+      border-top:.5px solid var(--line);
+      font-size:.9rem
+    }
+    .meta-row:first-child { border-top:0; padding-top:0 }
+    .meta-row:last-child { padding-bottom:0 }
+    dt { color:var(--muted); flex:0 0 auto; max-width:42% }
+    dd { margin:0; text-align:right; word-break:break-word; flex:1 1 auto }
+    .body-text {
+      margin:0;
+      white-space:pre-wrap;
+      word-break:break-word;
+      font-size:.94rem;
+      line-height:1.65
+    }
+    .note {
+      margin:0;
+      font-size:.85rem;
+      line-height:1.5;
+      color:var(--muted)
+    }
+    .actions { display:flex; flex-direction:column; gap:.55rem; margin-top:.85rem }
+    button {
+      font:inherit;
+      color:inherit;
+      background:var(--card);
+      border:1px solid var(--control-line);
+      border-radius:.85rem;
+      padding:.7rem 1rem;
+      min-height:48px;
+      font-weight:600;
+      cursor:pointer
+    }
+    button.primary {
+      background:var(--primary);
+      border-color:var(--primary);
+      color:var(--on-primary)
+    }
+    button:disabled { opacity:.45; cursor:not-allowed }
+  </style>
+</head>
+<body>
+<main>
+  <section class="card">
+    <span id="badge" class="badge"></span>
+    <h1 id="title"></h1>
+    <p id="subtitle" class="subtitle" hidden></p>
+  </section>
+  <section id="fieldsCard" class="card" hidden>
+    <dl id="fields"></dl>
+  </section>
+  <section id="bodyCard" class="card" hidden>
+    <p id="bodyText" class="body-text"></p>
+  </section>
+  <section id="noteCard" class="card" hidden>
+    <p id="noteText" class="note"></p>
+  </section>
+  <div id="actions" class="actions"></div>
+</main>
+<script>
+  "use strict";
+  const bridge = window.eleconPage;
+  const payload = (bridge && Array.isArray(bridge.args) && bridge.args[0] && typeof bridge.args[0] === "object")
+    ? bridge.args[0]
+    : {};
+  const en = /^en\b/i.test(navigator.language);
+  const el = (id) => document.getElementById(id);
+
+  const badge = typeof payload.categoryLabel === "string" && payload.categoryLabel.trim()
+    ? payload.categoryLabel.trim()
+    : (en ? "Command message" : "指令消息");
+  const title = typeof payload.title === "string" && payload.title.trim()
+    ? payload.title.trim()
+    : badge;
+  document.title = title;
+  el("badge").textContent = badge;
+  el("title").textContent = title;
+
+  if (typeof payload.subtitle === "string" && payload.subtitle.trim()) {
+    el("subtitle").textContent = payload.subtitle.trim();
+    el("subtitle").hidden = false;
+  }
+
+  if (Array.isArray(payload.fields) && payload.fields.length) {
+    const dl = el("fields");
+    let count = 0;
+    for (const row of payload.fields) {
+      if (!row || typeof row.label !== "string" || typeof row.value !== "string") continue;
+      if (!row.label.trim() || !row.value.trim()) continue;
+      const wrap = document.createElement("div");
+      wrap.className = "meta-row";
+      const dt = document.createElement("dt");
+      dt.textContent = row.label.trim();
+      const dd = document.createElement("dd");
+      dd.textContent = row.value.trim();
+      wrap.append(dt, dd);
+      dl.append(wrap);
+      count++;
+    }
+    if (count > 0) el("fieldsCard").hidden = false;
+  }
+
+  if (typeof payload.body === "string" && payload.body.trim()) {
+    el("bodyText").textContent = payload.body.trim();
+    el("bodyCard").hidden = false;
+  }
+
+  if (typeof payload.note === "string" && payload.note.trim()) {
+    el("noteText").textContent = payload.note.trim();
+    el("noteCard").hidden = false;
+  }
+
+  let busy = false;
+  async function finish(value) {
+    if (busy || !bridge || typeof bridge.complete !== "function") return;
+    busy = true;
+    for (const btn of document.querySelectorAll("button")) btn.disabled = true;
+    try {
+      await bridge.complete(value);
+    } catch {
+      busy = false;
+      for (const btn of document.querySelectorAll("button")) btn.disabled = false;
+    }
+  }
+
+  const actions = el("actions");
+  if (Array.isArray(payload.actions)) {
+    for (const act of payload.actions) {
+      if (!act || typeof act.id !== "string" || typeof act.label !== "string") continue;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = act.label;
+      if (act.primary) btn.className = "primary";
+      btn.onclick = () => finish({ action: act.id });
+      actions.append(btn);
+    }
+  }
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.textContent = en ? "Close" : "关闭";
+  closeBtn.onclick = () => finish({ action: "close" });
+  actions.append(closeBtn);
+</script>
+</body>
+</html>

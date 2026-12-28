@@ -1,0 +1,4 @@
+{
+  "account.vpn.name": "西电校园 VPN（aTrust）",
+  "account.vpn.instructions": "仅在直连校园网或外部系统 VPN 不可达且您主动点击授权后，才会打开官方页面完成校园 VPN 认证；认证状态与设备标识仅存于本机当前 Profile，支持 30 天内静默续期。"
+}

@@ -2,10 +2,22 @@ import assert from "node:assert/strict";
 import { createCipheriv, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { resolveContractPath } from "@elecon/cli";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { ACCOUNT_URL, messagesSession } from "../src/account.js";
-import { attendanceCheckin, parseCheckinQr } from "../src/checkin.js";
+import { checkinPageAction, parseCheckinQr } from "../src/checkin.js";
+
+// The host passes the generic page action envelope; tests keep the old page draft shape.
+const attendanceCheckin = (ctx, params = {}) => {
+  const { pageInput, ...rest } = params;
+  return checkinPageAction(ctx, {
+    action: "checkin",
+    ...(pageInput !== undefined ? { input: pageInput } : {}),
+    ...rest,
+  });
+};
+
 import { clientIdentity } from "../src/client_identity.js";
 import { incoming, loginPacket, messagesList } from "../src/messages.js";
 import { decode, encode, one, str, sub } from "../src/protobuf.js";
@@ -17,9 +29,7 @@ const ajv = new Ajv2020({ strict: true, addUsedSchema: false });
 addFormats(ajv);
 const validate = (cap, data) =>
   assert.equal(
-    ajv.compile(
-      JSON.parse(readFileSync(new URL(`../../../contract/schema/${cap}.schema.json`, import.meta.url))),
-    )(data),
+    ajv.compile(JSON.parse(readFileSync(resolveContractPath("schema", `${cap}.schema.json`), "utf8")))(data),
     true,
   );
 function harness({
@@ -174,7 +184,7 @@ test("current primary-key QR routing hints are accepted without forwarding them"
   const scan = QR + "&c=123456&DB_STRATEGY=PRIMARY_KEY&STRATEGY_PARA=id";
   assert.deepEqual(parseCheckinQr(scan), parseCheckinQr(QR));
   const h = harness({ scan });
-  assert.equal((await attendanceCheckin(h.ctx)).status, "confirmed");
+  assert.equal((await attendanceCheckin(h.ctx)).status, "succeeded");
   assert.equal(h.calls.filter(([, init]) => init.method === "POST").length, 1);
   for (const [url, init] of h.calls) {
     assert.equal(new URL(url).searchParams.has("STRATEGY_PARA"), false);
@@ -202,14 +212,14 @@ test("activity face switch checks both representations before presign", async ()
       assert.equal(result.reason, reason);
       assert.ok(!h.calls.some(([url]) => url.includes("/preSign") || url.includes("/stuSignajax")));
       if (stage) assert.ok(probeRecords(h).some((line) => line.includes(`stage=${stage} event=unknown`)));
-    } else assert.equal(result.status, "confirmed");
+    } else assert.equal(result.status, "succeeded");
   }
 });
 test("supported QR sends exactly once and confirms through independent status", async () => {
   const h = harness();
   const result = await attendanceCheckin(h.ctx);
-  validate("attendance.checkin", result);
-  assert.equal(result.status, "confirmed");
+  validate("page.action", result);
+  assert.equal(result.status, "succeeded");
   const posts = h.calls.filter(([, i]) => i.method === "POST");
   assert.equal(posts.length, 1);
   assert.ok(!posts[0][1].body.includes("locationResult"));
@@ -236,7 +246,7 @@ test("check-in client marker stays on its service origin, including redirects", 
       };
     return fetch(url, init);
   };
-  assert.equal((await attendanceCheckin(h.ctx)).status, "confirmed");
+  assert.equal((await attendanceCheckin(h.ctx)).status, "succeeded");
   for (const [url, init] of redirected) {
     const ua = init.headers["User-Agent"];
     if (new URL(url).origin === "https://mobilelearn.chaoxing.com") {
@@ -250,7 +260,7 @@ test("check-in client marker stays on its service origin, including redirects", 
 });
 test("lost POST response may be confirmed, never resubmitted", async () => {
   const h = harness({ postFailure: true });
-  assert.equal((await attendanceCheckin(h.ctx)).status, "confirmed");
+  assert.equal((await attendanceCheckin(h.ctx)).status, "succeeded");
   assert.equal(h.calls.filter(([, i]) => i.method === "POST").length, 1);
 });
 test("uncertain delivery remains unknown", async () => {
@@ -300,7 +310,7 @@ test("probe captures authentication HTTP failure before scanning without raw err
 });
 test("probe reports QR validation and scan cancellation without recording QR", async () => {
   const invalid = harness({ scan: QR + "&secret=SYNTHETIC_SECRET_TOKEN" });
-  await assert.rejects(attendanceCheckin(invalid.ctx), { code: "input_invalid_request" });
+  assert.deepEqual(await attendanceCheckin(invalid.ctx), { status: "rejected", reason: "invalid_qr" });
   assert.ok(probeRecords(invalid).some((line) => line.includes("stage=4 event=failed")));
   assert.ok(!JSON.stringify(invalid.logs).includes("SYNTHETIC_SECRET_TOKEN"));
   const cancelled = harness({ cancel: true });
@@ -376,7 +386,7 @@ test("redirect-heavy preflight leaves room for verification within host log budg
       return { status: 302, headers: { get: () => url, getSetCookie: () => [] } };
     return fetch(url, init);
   };
-  assert.equal((await attendanceCheckin(h.ctx)).status, "confirmed");
+  assert.equal((await attendanceCheckin(h.ctx)).status, "succeeded");
   assert.ok(requests <= 40);
   assert.ok(h.logs.length < 100);
   assert.match(probeRecords(h).at(-1), /stage=14 event=ok/);
@@ -386,7 +396,7 @@ test("broken diagnostic sink cannot affect delivery or independent confirmation"
   h.ctx.log = () => {
     throw new Error("log budget exhausted");
   };
-  assert.equal((await attendanceCheckin(h.ctx)).status, "confirmed");
+  assert.equal((await attendanceCheckin(h.ctx)).status, "succeeded");
   assert.equal(h.calls.filter(([, init]) => init.method === "POST").length, 1);
 });
 const location = {
@@ -405,8 +415,8 @@ test("QR checkout uses the scanned child ticket and the QR H5 fields", async () 
     scan: QR.replace("12345678901234567890", childId),
   });
   assert.deepEqual(await attendanceCheckin(h.ctx, selection), {
-    activityId: childId,
-    status: "confirmed",
+    referenceId: childId,
+    status: "succeeded",
   });
   const posts = signPosts(h);
   assert.equal(posts.length, 1);
@@ -474,16 +484,96 @@ test("ordinary QR can attach the explicit room name without reporting coordinate
   assert.equal(body.get("ifTiJiao"), "0");
   assert.ok(!JSON.stringify(h.logs).includes(location.address));
 });
-test("a QR for a different selected activity type cannot submit", async () => {
+test("manual kind overrides are rejected; script auto-detects activity type from QR", async () => {
   const h = harness();
-  const result = await attendanceCheckin(h.ctx, { pageInput: '{"kind":"checkout"}' });
-  assert.equal(result.reason, "activity_unsupported");
+  await assert.rejects(attendanceCheckin(h.ctx, { pageInput: '{"kind":"checkout"}' }), {
+    code: "input_invalid_request",
+  });
   assert.equal(signPosts(h).length, 0);
+});
+test("fixed place with coordinates satisfies ifopenAddress without requesting device location", async () => {
+  const h = harness({ challenge: { ifopenAddress: 1 }, latestChallenge: { ifopenAddress: 1 } });
+  h.ctx.ui.getCurrentPosition = async () => assert.fail("fixed place must not trigger location permission");
+  const fixedPlace = {
+    place: {
+      label: "B楼 302",
+      address: "合成南校区B楼 302",
+      latitude: 34.123456,
+      longitude: 108.834567,
+      coordSystem: "gcj02",
+      source: "manual",
+    },
+  };
+  const result = await attendanceCheckin(h.ctx, { pageInput: JSON.stringify(fixedPlace) });
+  assert.equal(result.status, "succeeded");
+  const body = new URLSearchParams(signPosts(h)[0][1].body);
+  assert.equal(body.get("latitude"), "-1");
+  assert.equal(body.get("longitude"), "-1");
+  assert.equal(body.has("ifTiJiao"), false);
+  const loc = JSON.parse(body.get("locationResult"));
+  assert.equal(loc.result, 1);
+  assert.equal(loc.address, "合成南校区B楼 302");
+  assert.ok(loc.longitude > 108.834567 && loc.latitude > 34.123456, "gcj02 converted to bd09");
+  assert.equal(body.get("location"), body.get("locationResult"));
+});
+test("location-required QR falls back to on-demand getCurrentPosition only when no fixed coordinates are set", async () => {
+  let gpsCalls = 0;
+  const h = harness({
+    challenge: { ifopenAddress: 1 },
+    latestChallenge: { ifopenAddress: 1 },
+    activityInfo: { locationText: "合成教学楼" },
+  });
+  h.ctx.ui.getCurrentPosition = async () => {
+    gpsCalls++;
+    return {
+      latitude: 34.123456,
+      longitude: 108.834567,
+      accuracyMeters: 15,
+      capturedAt: "2026-12-22T00:00:00Z",
+      coordinateSystem: "wgs84",
+    };
+  };
+  const ok = await attendanceCheckin(h.ctx);
+  assert.equal(ok.status, "succeeded");
+  assert.equal(gpsCalls, 1);
+  const loc = JSON.parse(new URLSearchParams(signPosts(h)[0][1].body).get("locationResult"));
+  assert.equal(loc.address, "合成教学楼");
+  assert.ok(Number.isFinite(loc.latitude) && Number.isFinite(loc.longitude));
+
+  const denied = harness({ challenge: { ifopenAddress: 1 } });
+  denied.ctx.ui.getCurrentPosition = async () => {
+    const err = new Error("denied");
+    err.code = "device_input_permission_denied";
+    throw err;
+  };
+  assert.equal((await attendanceCheckin(denied.ctx)).reason, "location_required");
+  assert.equal(signPosts(denied).length, 0);
+
+  const cancelled = harness({ challenge: { ifopenAddress: 1 } });
+  cancelled.ctx.ui.getCurrentPosition = async () => null;
+  assert.equal((await attendanceCheckin(cancelled.ctx)).status, "cancelled");
+  assert.equal(signPosts(cancelled).length, 0);
+});
+test("saved checkinDeviceCode overrides derived deviceCode without leaking into logs", async () => {
+  const h = harness();
+  const customCode = "SYNTHETIC_CUSTOM_DEVICE_CODE_001";
+  h.ctx.storage = {
+    open: (dataset) => {
+      assert.equal(dataset, "checkin-preferences");
+      return {
+        get: async (key) => (key === "checkinDeviceCode" ? customCode : null),
+      };
+    },
+  };
+  assert.equal((await attendanceCheckin(h.ctx)).status, "succeeded");
+  const body = new URLSearchParams(signPosts(h)[0][1].body);
+  assert.equal(body.get("deviceCode"), customCode);
+  assert.equal(JSON.stringify(h.logs).includes(customCode), false);
 });
 test("service ifNeedVCode spelling supports explicitly disabled verification in both checks", async () => {
   const challenge = { ifopenAddress: 0, ifNeedVcode: undefined, ifNeedVCode: 0 };
   const h = harness({ challenge });
-  assert.equal((await attendanceCheckin(h.ctx, selection)).status, "confirmed");
+  assert.equal((await attendanceCheckin(h.ctx, selection)).status, "succeeded");
   assert.equal(h.calls.filter(([, init]) => init.method === "POST").length, 1);
   assert.match(probeRecords(h).at(-1), /flags=00000111$/);
 });
@@ -493,7 +583,7 @@ test("service ifNeedVCode requirement blocks preparation or submission at the ob
     const h = harness(options);
     assert.deepEqual(await attendanceCheckin(h.ctx, selection), {
       status: "unsupported",
-      activityId: "12345678901234567890",
+      referenceId: "12345678901234567890",
       reason: "verification_required",
     });
     assert.equal(h.calls.filter(([, init]) => init.method === "POST").length, 0);
@@ -573,17 +663,16 @@ test("known remote rejection is explained but no final submission is retried", a
   assert.equal((await attendanceCheckin(h.ctx)).status, "unknown");
   assert.equal(h.calls.filter(([, i]) => i.method === "POST").length, 1);
 });
-test("check-in input schema validates optional bounded pageInput", () => {
+test("page action input schema validates bounded action input", () => {
   const current = ajv.compile(
     JSON.parse(
-      readFileSync(
-        new URL("../../../contract/schema/params.attendance.checkin.schema.json", import.meta.url),
-      ),
+      readFileSync(resolveContractPath("schema", "params.page.action.schema.json"), "utf8"),
     ),
   );
-  assert.equal(current({}), true);
-  assert.equal(current({ pageInput: '{"activity":"1"}' }), true);
-  assert.equal(current({ qr: QR }), false);
+  assert.equal(current({}), false);
+  assert.equal(current({ action: "checkin" }), true);
+  assert.equal(current({ action: "checkin", input: '{"activity":"1"}' }), true);
+  assert.equal(current({ action: "checkin", qr: QR }), false);
 });
 for (const key of ["ifopenAddress", "openCheckFaceFlag", "ifNeedVcode", "ifphoto"])
   test(`challenge ${key} prevents presign and submit`, async () => {
@@ -768,7 +857,7 @@ function captchaHarness(options = {}) {
 const signPosts = (h) => h.calls.filter(([url]) => url.includes("/stuSignajax"));
 test("manual challenge has one continuation and only independent attendance confirms", async () => {
   const h = captchaHarness();
-  assert.equal((await attendanceCheckin(h.ctx)).status, "confirmed");
+  assert.equal((await attendanceCheckin(h.ctx)).status, "succeeded");
   assert.equal(h.interactions.length, 1);
   const posts = signPosts(h);
   assert.equal(posts.length, 2);
@@ -836,7 +925,7 @@ test("long manual verification requires a fresh QR for the same activity", async
       return { status: "completed", value: "SYNTHETIC_VALIDATION" };
     };
     const result = await attendanceCheckin(h.ctx);
-    assert.equal(result.status, scan === QR ? "confirmed" : scan === null ? "cancelled" : "rejected");
+    assert.equal(result.status, scan === QR ? "succeeded" : scan === null ? "cancelled" : "rejected");
     assert.equal(signPosts(h).length, scan === QR ? 2 : 1);
   }
 });

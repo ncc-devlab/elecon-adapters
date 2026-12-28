@@ -2,27 +2,83 @@
 /*! Copyright 2026 elecon contributors. SPDX-License-Identifier: MPL-2.0 */
 // ADR-066: independently implement the official PC notification frontend protocol.
 // Protocol source and the restricted Quasar API are documented in ../README.md.
-import { parseDocument } from "elecon:html";
-import { requireParams, serviceError } from "../../xidian/src/service_session.js";
+import { htmlToText } from "elecon:html";
 import { chaoxingClient } from "./account.js";
+import { requireParams, serviceError } from "./service_session.js";
+
+const TOKEN_CHAR = /[A-Za-z0-9:./_-]/;
+
+function safeSliceEnd(str, index) {
+  let end = Math.min(index, str.length);
+  if (end > 0 && end < str.length) {
+    const code = str.charCodeAt(end - 1);
+    if (code >= 0xd800 && code <= 0xdbff) end--;
+  }
+  return end;
+}
+
+export function summarizeNotice(content, limit = 240) {
+  if (typeof content !== "string") return "";
+  const trimmed = content.trim();
+  if (trimmed.length <= limit) return trimmed;
+  const maxBody = Math.max(1, limit - 1);
+  const hardEnd = safeSliceEnd(trimmed, maxBody);
+  const minPreferred = Math.floor(maxBody * 0.55);
+
+  let best = -1;
+  for (let i = hardEnd - 1; i >= minPreferred; i--) {
+    const ch = trimmed[i];
+    if (ch === "\n") {
+      best = i;
+      break;
+    }
+    if ("。！？；!?;".includes(ch)) {
+      best = i + 1;
+      break;
+    }
+    if (ch === "." && (i + 1 >= trimmed.length || /\s/.test(trimmed[i + 1]))) {
+      best = i + 1;
+      break;
+    }
+  }
+  if (best === -1) {
+    for (let i = hardEnd - 1; i >= minPreferred; i--) {
+      const ch = trimmed[i];
+      if ("，、, \t".includes(ch)) {
+        if (
+          ch === " " &&
+          /\d$/.test(trimmed.slice(Math.max(0, i - 10), i)) &&
+          /^\d{1,2}:\d{2}/.test(trimmed.slice(i + 1, i + 7))
+        ) {
+          continue;
+        }
+        best = i;
+        break;
+      }
+    }
+  }
+  let cut = best !== -1 ? best : hardEnd;
+  if (
+    best === -1 &&
+    cut < trimmed.length &&
+    TOKEN_CHAR.test(trimmed[cut - 1]) &&
+    TOKEN_CHAR.test(trimmed[cut])
+  ) {
+    let walk = cut;
+    const minFallback = Math.floor(maxBody * 0.4);
+    while (walk > minFallback && TOKEN_CHAR.test(trimmed[walk - 1])) walk--;
+    if (walk > minFallback) cut = walk;
+  }
+  cut = safeSliceEnd(trimmed, cut);
+  const head = trimmed.slice(0, cut).replace(/[\s，、：,:\-/]+$/, "");
+  const finalHead = head || trimmed.slice(0, hardEnd).trimEnd();
+  return `${finalHead}…`;
+}
 
 export const NOTICES_URL = "https://notice.chaoxing.com/pc/notice/getNoticeList";
 function text(value, limit) {
   if (typeof value !== "string") return "";
-  function walk(node) {
-    if (node.type === "text") return node.data;
-    const name = node.name?.toLowerCase();
-    if (["script", "style", "noscript", "iframe"].includes(name)) return "";
-    if (name === "br") return "\n";
-    const value = (node.children || []).map(walk).join("");
-    return /^(p|div|li|h[1-6]|section|article|tr)$/.test(name) ? `\n${value}\n` : value;
-  }
-  return walk(parseDocument(value.slice(0, 100000)))
-    .replace(/[^\S\n]+/g, " ")
-    .replace(/ *\n */g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim()
-    .slice(0, limit);
+  return htmlToText(value, { readable: true, maxInputLength: 100000, maxLength: limit });
 }
 function time(value) {
   if (
@@ -181,7 +237,7 @@ export async function noticeList(ctx, params = {}) {
           source: "学习通",
           pinned: isPinned,
           ...(isUrgent ? { importance: "urgent" } : {}),
-          ...(content ? { content, summary: content.slice(0, 240) } : {}),
+          ...(content ? { content, summary: summarizeNotice(content, 240) } : {}),
           ...(author ? { author } : {}),
           ...(course ? { tags: [course] } : {}),
           ...(publishedAt ? { publishedAt } : {}),

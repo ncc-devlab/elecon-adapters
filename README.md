@@ -1,70 +1,41 @@
-# elecon-adapters
+# elecon-adapters（社区适配器集合仓）
 
-elecon 学校源码包（`elecon-script/1`）的**唯一源码维护仓**。本仓负责包的协议实现、合成测试、清单与发版构建；核心只消费签名后的 `.eleconpkg` 产物，不再维护学校包源码。
+> **社区身份声明**：本仓库由社区独立维护，是众多 Elecon 第三方/社区适配器包仓库中**普通的一个**，不代表 Elecon 官方立场。Elecon 官方基础学校包由官方仓库单独维护；本仓集中维护社区贡献包以及具有争议/扩展性质的社区包（如学习通增强、纯 JS 校园 VPN、匿名评教社区包等），各包均使用独立于官方的发布者 Ed25519 私钥签发。
 
-- 当前单一基线：`elecon-script/1`、`sdkVersion = 1`、能力 `schemaVersion = "1.0"`。
-- `contract/` 与 `tools/` 是核心仓的只读镜像，保证本仓独立安装即可校验与打包；请勿手改。
-- `school-scripts/` 是包源码。西电本科生、研究生与学习通增强包已从核心迁入，后续以本仓为准。
+## 双分支职责设计
 
-## 目录
-
-| 路径 | 职责 |
+| 分支 | 内容与用途 |
 |---|---|
-| `school-scripts/xidian/` | 西电本/研基础包源码、测试、清单与许可证 |
-| `school-scripts/xidian-chaoxing/` | 西电学习通本/研增强包源码、测试与许可证 |
-| `school-scripts/fudan/` | 复旦大学本科生院公开通知（社区候选） |
-| `school-scripts/xjt/` | 西安交通大学教务处公开通知（社区候选，列表 + 详情） |
-| `school-scripts/thu/` | 清华大学 THU Info 公开公告（社区候选，列表 + 详情） |
-| `school-scripts/helloworld/` | 离线合成示例，用于验证工具链 |
-| `school-scripts/_template/` | 核心作者模板镜像 |
-| `contract/` | 包清单、能力 Schema、SDK 类型（核心镜像） |
-| `tools/` | 打包、签名、构建与扫描工具（核心镜像） |
-| `scripts/check-packages.ts` | 全包静态校验，不执行学校代码 |
+| **`sdk`（纯净起点分支）** | 由 `elecon` 主仓发版 Bot 自动推送。**仅包含精炼后的 `@elecon/sdk`、`@elecon/cli`、契约 Schema、内置标准库测试桩与脚手架模板，零学校适配器代码**。任何第三方开发者只需 `git clone --branch sdk --single-branch` 或直接安装该分支的 `.tgz` 制品即可起步开发，无需下载任何学校脚本；即使未来 `main` 社区包全部下架，`sdk` 分支依然是完整、独立的 SDK 开发起点。 |
+| **`main`（社区适配器集合）** | 像任何普通第三方仓库一样**被动消费**官方发布的精炼 `@elecon/sdk` 与 `@elecon/cli`（经 `.github/workflows/sync-sdk.yml` 自动提 PR 校验相容性并合并），不再镜像主仓内部 `contract/`、`tools/` 或 `client/` 源码。 |
+
+## 仓内社区包一览
+
+| 路径 | 职责与身份 |
+|---|---|
+| `school-scripts/xidian-chaoxing/` | 西电学习通（学在西电）本/研社区增强包（独立密钥，依赖西电官方基础包 IDS 会话） |
+| `school-scripts/xidian-community/` | 西电社区包（TLSNotary pIDS 匿名身份 + `xidian.one` 教师评价，独立密钥） |
+| `school-scripts/xidian-vpn/` | 西电纯 JS 校园 VPN（aTrust / ADR-146，独立密钥；直接依赖通用社区协议库 `elecon-vpns/atrust/elecon`，零 `vendor/` 手拷源码） |
+| `school-scripts/fudan/` | 复旦大学本科生院公开通知（社区包） |
+| `school-scripts/xjt/` | 西安交通大学教务处公开通知（社区包，列表 + 详情） |
+| `school-scripts/thu/` | 清华大学 THU Info 公开公告（社区包，列表 + 详情） |
+| `school-scripts/helloworld/` | 离线合成示例包 |
 
 ## 常用命令
 
 ```bash
-npm ci
-npm run check              # SDK 类型 + 全包静态校验 + 全部包合成回归
-npm run test:xidian        # 只跑西电基础包回归
-npm run test:chaoxing      # 只跑学习通增强包回归
+npm install
+npm run check                  # 用 @elecon/cli 静态校验全部包 + 跑全量合成单元测试
+npm run test:vpn               # 仅测试西电 VPN 社区包
+npm run test:chaoxing          # 仅测试学习通增强包
+npm run test:community         # 仅测试西电社区评教/pIDS 包
 
-# 构建并签名（需要发布者私钥，默认读取 .elecon/keys/daily-test.pem 或 ELECON_SCRIPT_KEY）
-npm run package:xidian
-npm run package:xidian-chaoxing
+# 使用独立社区私钥构建签名包（绝对不得使用官方发布私钥）
+ELECON_SCRIPT_KEY=~/keys/elecon/community/xidian-vpn.pem npm run build:xidian-vpn
+ELECON_SCRIPT_KEY=~/keys/elecon/community/chaoxing.pem npm run build:xidian-chaoxing
+ELECON_SCRIPT_KEY=~/keys/elecon/community/xidian-community.pem npm run build:xidian-community
 ```
 
-社区单包直接调用核心打包器：
+> **提示（`elecon-vpns` 依赖切换）**：当前本地工作区中 `package.json` 的 `elecon-vpns` 指向 `file:../../vpn/elecon-vpns` 方便联动调试；当 `elecon-vpns` 推送到公开社区远端并打 tag（如 `v0.1.0`）后，将这一行改为 `"github:ncc-devlab/elecon-vpns#v0.1.0"`（或后续 npm 版本号）即可让 GitHub Actions 远端 CI 全自动运行。
 
-```bash
-npm run scripts:package -w tools -- \
-  --manifest school-scripts/fudan/manifest.json \
-  --source school-scripts/fudan/src/index.js \
-  --out dist/community-fudan-notices.eleconpkg
-```
-
-> 西电与学习通的构建使用固定发布者指纹校验；没有对应私钥时只能运行静态校验与测试，不能生成可发布产物。
-
-## SDK 同步
-
-`contract/`、`tools/`、`school-scripts/_template/`、`school-scripts/test-support/` 与测试用 `client/assets/stdlib/html.bundle.js` 是核心仓的只读镜像。同步只从**核心提交**读取，不使用核心工作区：
-
-```bash
-npm run sync:sdk -- --core ~/projects/elecon --commit <core-sha>
-npm run check:sdk-revision
-```
-
-同步会整体替换上述路径并写入 `SDK_REVISION.json`（核心提交 + 每个路径的树哈希）。CI 的 `check:sdk-revision` 会拒绝未记录的手改或漏同步。公开仓 CI 不访问私有核心仓；由维护者本地或核心侧受控任务发起同步 PR。
-
-## 发版与核心同步
-
-1. 在本仓修改源码并递增 `manifest.version`；同一版本号的任何字节变化都会被客户端拒绝。
-2. 通过 `npm run check` 与对应包回归。
-3. 维护者使用离线/受保护密钥生成签名包，记录 `digest` 与发布台账。
-4. 核心只接收已签名产物或由 CI 生成的构建产物，不再从本仓拉取源码，也不在本仓之外维护学校协议。
-
-## 许可
-
-各包遵循子目录内的许可证声明。`xidian`、`xidian-chaoxing` 为 MPL-2.0；社区候选包的许可状态以各自 `README.md` 为准。核心 MIT 许可不自动覆盖学校协议实现。
-
-作者流程见 [CONTRIBUTING.md](./CONTRIBUTING.md)，仓库规则见 [AGENTS.md](./AGENTS.md)。
+仓库规则见 [AGENTS.md](./AGENTS.md)，作者指南见 [CONTRIBUTING.md](./CONTRIBUTING.md)。

@@ -27,8 +27,11 @@ export function showLocationPreview(activity, saved) {
     panel.append(element);
     return element;
   };
-  append("strong", "地点预览");
-  const message = append("p", "此页等待学习通客户端定位。点地图可标记地点，实际签到请在学习通完成。");
+  append("strong", "地点预览与保存");
+  const message = append(
+    "p",
+    "点地图标记地点并保存后，将同步到「学习通签到」的常用地点列表，位置签到时可直接使用。",
+  );
   const canvas = append("div", "");
   canvas.style.cssText = "width:100%;height:clamp(140px,30vh,320px)";
   const coords = append("output", "");
@@ -38,13 +41,13 @@ export function showLocationPreview(activity, saved) {
   label.placeholder = "地点名称";
   label.setAttribute("aria-label", "地点名称");
   label.maxLength = 60;
-  const save = append("button", "保存地点并关闭");
+  const save = append("button", "保存到常用地点并关闭");
   save.type = "button";
   save.disabled = true;
   const forget = append("button", "删除地点并关闭");
   forget.type = "button";
   forget.hidden = !saved;
-  append("small", "保存在当前账号，下次打开此官方网页时显示。");
+  append("small", "保存到签到常用地点，下次可直接在签到页选用。");
   // Keep the school's map node intact if its native callback arrives later.
   original.before(panel);
   const observer = new MutationObserver(() => {

@@ -1,0 +1,81 @@
+name: Sync distilled SDK from sdk branch
+
+# 被动接收 `elecon` 主仓打标签后推送到本仓 `sdk` 分支的精炼 SDK：
+# 1. 拉取 `sdk` 分支的 dist/elecon-{sdk,cli}.tgz 与 SDK_VERSION.json 到 .sdk/；
+# 2. 更新 lockfile 并运行 `npm run check` 验证全部社区包与新版 SDK 相容；
+# 3. 自动发起 PR；若开启了仓库 Auto-merge 且 CI 全绿，则自动合并。
+on:
+  repository_dispatch:
+    types: [sdk-updated]
+  workflow_dispatch:
+    inputs:
+      sdk_ref:
+        description: "Tag or branch on this repo containing distilled SDK (default: sdk)"
+        default: "sdk"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Pull distilled SDK artifacts from sdk branch/tag
+        id: pull
+        env:
+          SDK_REF: ${{ github.event.client_payload.tag || inputs.sdk_ref || 'sdk' }}
+        run: |
+          git fetch origin "$SDK_REF"
+          mkdir -p .sdk
+          git show "FETCH_HEAD:dist/elecon-sdk.tgz" > .sdk/elecon-sdk.tgz
+          git show "FETCH_HEAD:dist/elecon-cli.tgz" > .sdk/elecon-cli.tgz
+          git show "FETCH_HEAD:SDK_VERSION.json" > .sdk/SDK_VERSION.json
+          VERSION="$(node -p 'JSON.parse(require("fs").readFileSync(".sdk/SDK_VERSION.json","utf8")).version')"
+          CORE_COMMIT="$(node -p 'JSON.parse(require("fs").readFileSync(".sdk/SDK_VERSION.json","utf8")).coreCommit.slice(0,12)')"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "core_commit=$CORE_COMMIT" >> "$GITHUB_OUTPUT"
+          echo "ref=$SDK_REF" >> "$GITHUB_OUTPUT"
+
+      - name: Refresh lockfile and run full compatibility check
+        run: |
+          npm install --no-audit --no-fund
+          npm run check
+
+      - name: Open PR (and enable auto-merge if configured)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SDK_VERSION: ${{ steps.pull.outputs.version }}
+          CORE_COMMIT: ${{ steps.pull.outputs.core_commit }}
+          SDK_REF: ${{ steps.pull.outputs.ref }}
+        run: |
+          if git diff --quiet; then
+            echo "SDK already up to date."
+            exit 0
+          fi
+          BRANCH="chore/sync-sdk-${SDK_VERSION}"
+          git config user.name "elecon-sdk-bot"
+          git config user.email "elecon-sdk-bot@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add .sdk package-lock.json
+          git commit -m "chore(sdk): bump distilled Elecon SDK to ${SDK_VERSION} (core@${CORE_COMMIT})"
+          git push -f origin "$BRANCH"
+          PR_URL="$(gh pr list --head "$BRANCH" --state open --json url --jq '.[0].url')"
+          if [ -z "$PR_URL" ]; then
+            PR_URL="$(gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "chore(sdk): bump Elecon SDK to ${SDK_VERSION}" \
+              --body "Automatically synced distilled \`@elecon/sdk\` + \`@elecon/cli\` from \`${SDK_REF}\` (core \`${CORE_COMMIT}\`). All local compatibility checks passed.")"
+          fi
+          gh pr merge --auto --squash "$PR_URL" || true

@@ -1,7 +1,8 @@
 /*! Copyright 2026 elecon contributors. SPDX-License-Identifier: MPL-2.0 */
 
-import { remoteId, requireParams, serviceClient, serviceError } from "../../xidian/src/service_session.js";
-import { browserCookiesForUrl, replaceBrowserCookiesForUrl } from "../../xidian/src/session.js";
+import { browserCookiesForUrl, replaceBrowserCookiesForUrl } from "elecon:net";
+import { errors } from "@elecon/sdk";
+import { remoteId, requireParams, serviceClient, serviceError } from "./service_session.js";
 
 export const ACCOUNT_URL = "https://learn.chaoxing.com/apis/user/getUserImToken";
 export const MOBILE = "https://mobilelearn.chaoxing.com";
@@ -15,11 +16,15 @@ export const ORIGINS = [
   "https://ids.xidian.edu.cn",
   "https://useryd.chaoxing.com",
   "https://notice.chaoxing.com",
+  "https://pan-yz.chaoxing.com",
+  "https://pan-yz.cldisk.com",
+  "https://mooc1.chaoxing.com",
 ];
 const config = { id: "chaoxing", name: "学习通", origins: ORIGINS };
 const cookieUrls = [
   ACCOUNT_URL,
   "https://notice.chaoxing.com/pc/notice/getNoticeList",
+  "https://pan-yz.chaoxing.com/api/token/uservalid",
   ...[
     "/v2/apis/sign/getAttendInfo",
     "/v2/apis/active/getPPTActiveInfo",
@@ -80,7 +85,7 @@ export async function chaoxingClient(ctx, { login = false } = {}) {
         return value?.msg?.puid && value?.msg?.uid && value?.msg?.hxToken ? { done: true } : null;
       },
     });
-    if (result.status === "closed") throw serviceError("input_cancelled");
+    if (result.status === "closed") throw errors.cancelled();
     if (result.status !== "completed") throw serviceError("authentication_timeout");
     for (const url of cookieUrls) {
       const snapshot = result.cookies.find((entry) => entry.url === url);
@@ -178,3 +183,11 @@ export async function accountSession(ctx, params = {}) {
     ...(hadAccount ? { checkedAt: new Date(ctx.now()).toISOString() } : {}),
   };
 }
+
+// Host session preparation acquires the declared IDS-derived session before
+// running this capability; a connect action observes that verified session.
+export async function messagesSessionCapability(ctx, params = {}) {
+  return messagesSession(ctx, params.operation === "login" ? { ...params, operation: "status" } : params);
+}
+
+export const accountSessionCapability = accountSession;
