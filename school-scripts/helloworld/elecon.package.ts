@@ -13,14 +13,13 @@ export default defineAdapter({
   },
   origins: [],
   capabilities: {
-    "generic.section": capabilities["generic.section"],
-  },
-  home: [
-    {
-      capability: "generic.section",
-      params: { section: "welcome" },
-      ttlSeconds: 900,
-      preload: true,
+    "generic.section": {
+      cache: {
+        params: { section: "welcome" },
+        ttlSeconds: 900,
+        preload: true,
+      },
+      run: capabilities["generic.section"],
     },
-  ],
+  },
 });

@@ -12,6 +12,7 @@
     "check:packages": "elecon check school-scripts",
     "check:examples": "elecon check examples",
     "summary": "node scripts/manifest-summary.mjs",
+    "sign": "node scripts/sign-package.mjs",
     "test": "node scripts/run-tests.mjs",
     "test:examples": "node scripts/run-tests.mjs --root examples"
   },

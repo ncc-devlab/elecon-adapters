@@ -35,9 +35,11 @@ npm install -D @elecon/sdk@latest @elecon/cli@latest
 npx elecon doctor school-scripts --since 1.0.0-alpha.3
 npx elecon verify school-scripts --json
 
-# 使用官方发布私钥构建签名包（外部 PR CI 不持有私钥）
-ELECON_SCRIPT_KEY=<path/to/official-publisher.pem> \
-  npx elecon build --project school-scripts/<name> --out-dir school-scripts/<name>/signed
+# 使用通用签名脚本构建官方签名包（外部 PR CI 不持有私钥；密钥不存在时 fail-closed）
+npm run sign -- --target xidian --key <path/to/official-packages.pem>
+npm run sign -- --target all --key <path/to/official-packages.pem>
+# 同步西电随行预置包到客户端目录：
+npm run sign -- --target xidian --key <path/to/official-packages.pem> --sync-client <path/to/elecon/client/assets/school-scripts>
 ```
 
 AI Agent 协作规则见 [AGENTS.md](./AGENTS.md) 与 `.agents/skills/`，人类贡献者最短路径见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
