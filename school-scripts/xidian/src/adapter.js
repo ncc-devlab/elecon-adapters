@@ -19,6 +19,7 @@ const SHARED_ORIGINS = [
 
 const ASSETS = {
   "licenses/LICENSE.txt": "LICENSE",
+  "data/phone_directory.json": "assets/phone_directory.json",
 };
 
 export function createXidianAdapter(role, extra = {}) {

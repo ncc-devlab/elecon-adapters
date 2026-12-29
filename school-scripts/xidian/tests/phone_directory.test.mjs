@@ -3,15 +3,22 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { createMockContext } from "@elecon/sdk/testing";
 import { validatorFor } from "../../test-support.mjs";
-import { phoneDirectory } from "../src/phone_directory.js";
+import { PHONE_DIRECTORY_ASSET, phoneDirectory } from "../src/phone_directory.js";
 
 const validate = validatorFor("directory.phones");
 const validateParams = validatorFor("params.directory.phones");
+const mockCtx = createMockContext({
+  assets: {
+    [PHONE_DIRECTORY_ASSET]: readFileSync(new URL("../assets/phone_directory.json", import.meta.url), "utf8"),
+  },
+});
 const noHost = new Proxy(
-  {},
+  { assets: mockCtx.assets },
   {
-    get() {
+    get(target, prop) {
+      if (prop === "assets") return target.assets;
       throw new Error("must stay offline and credential-free");
     },
   },
@@ -45,6 +52,34 @@ test("output mutation cannot change the next invocation", async () => {
 test("directory does not accept arbitrary runtime URLs or operations", async () => {
   for (const params of [null, [], "", { url: "https://example.invalid" }, { operation: "call" }]) {
     await assert.rejects(phoneDirectory(noHost, params), /invalid_params/);
+  }
+});
+
+test("missing or malformed phone directory asset fails with structured error", async () => {
+  const missingCtx = createMockContext({ assets: {} });
+  await assert.rejects(phoneDirectory(missingCtx), (err) => err.code === "asset_not_found");
+
+  for (const badAsset of [
+    "{not-json",
+    "[]",
+    JSON.stringify({ sourceUrl: "", verifiedDate: "2026-11-04", items: [] }),
+    JSON.stringify({ sourceUrl: "https://tel.xidian.cc/", verifiedDate: "2026-11-04", items: "not-array" }),
+    JSON.stringify({ sourceUrl: "https://tel.xidian.cc/", verifiedDate: "2026-11-04", items: [null] }),
+    JSON.stringify({
+      sourceUrl: "https://tel.xidian.cc/",
+      verifiedDate: "2026-11-04",
+      sources: ["https://jwc.xidian.edu.cn/"],
+      items: [{ id: "bad-source", name: "测试", category: "测试", phone: "02981891234", source: 99 }],
+    }),
+    JSON.stringify({
+      sourceUrl: "https://tel.xidian.cc/",
+      verifiedDate: "2026-11-04",
+      sources: [""],
+      items: [{ id: "empty-source", name: "测试", category: "测试", phone: "02981891234", source: 0 }],
+    }),
+  ]) {
+    const badCtx = createMockContext({ assets: { [PHONE_DIRECTORY_ASSET]: badAsset } });
+    await assert.rejects(phoneDirectory(badCtx), (err) => err.code === "source_response_invalid");
   }
 });
 
