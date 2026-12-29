@@ -18,9 +18,9 @@ description: >-
    ```
 2. 确认目标学校所需的最小 `origins`（精确源或受控 `https://*.<school>.edu.cn`）、是否需要账号认证及拟接入的最小能力集合（优先从公开 `notice.list` / `notice.detail` 或核心只读域起步）。
 
-## 步骤 2 · 查单一事实源契约（禁止猜字段）
+## 步骤 2 · 查单一事实源契约与参考案例（禁止猜字段）
 
-对每一项拟实现的能力，先查询随 `@elecon/cli` 打包的精确 v1.0 契约：
+对每一项拟实现的能力，先查询随 `@elecon/cli` 打包的精确 v1.0 契约，并按协议形态对照 [examples/README.md](../../../examples/README.md)（`01-portal-notices` 公开抓取、`02-cas-academic` CAS+AES+双会话 DAG、`03-interactive-write` 网页登录+写操作幂等+本地页）：
 ```bash
 npx elecon schema <capability> --example --json
 npx elecon sdk-ref --json

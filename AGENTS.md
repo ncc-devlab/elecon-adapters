@@ -36,7 +36,9 @@ npx elecon sdk-ref --json                        # 查最新 SDK 构造器、ele
   npx elecon verify school-scripts --json                    # 跑通全量契约与测试门禁
   ```
 
-## 4. 内置协作 Skills（`.agents/skills/`）
+## 4. 内置协作 Skills 与参考案例（`.agents/skills/` · `examples/`）
+
+编写或修复新学校适配器前，优先参照 [examples/README.md](examples/README.md) 提供的 3 套对齐 [`https://sandbox.elecon.app`](https://sandbox.elecon.app) 的可运行范本（覆盖公开 HTML 容错、CAS+AES+双会话 DAG、网页交互+写操作幂等+本地页）作为 Few-shot 蓝本。
 
 | 场景 | Skill |
 |---|---|

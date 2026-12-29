@@ -14,12 +14,21 @@
 | `school-scripts/thu/` | `school-thu` | 清华大学 THU Info 公开公告（列表 + 详情） |
 | `school-scripts/helloworld/` | `example-hello` | 离线合成示例包（不进入官方目录） |
 
+## 模拟靶场与 3 套参考案例（`examples/`）
+
+配合公开合成靶场 [`https://sandbox.elecon.app`](https://sandbox.elecon.app)（`example1/2/3.sandbox.elecon.app`），[examples/README.md](./examples/README.md) 提供 3 套覆盖公开 HTML 容错、CAS SSO + AES-CBC + 双会话 DAG + 极端教务、网页交互认证 + 设置项 + 写操作幂等性 + 零出网本地页的可运行范本，支持 `npx elecon preview ./examples/<case> --live` 本机免真机预览。
+
 ## 常用命令
 
 ```bash
 npm ci
-npm run check          # 静态校验全部包 + 运行全量离线单元测试
+npm run check          # 静态校验全部官方包与参考案例 + 运行全量离线单元测试
 npm run summary        # 生成 Manifest 与权限面审查表
+
+# 免真机一键在浏览器预览参考案例（@elecon/cli >= 1.0.0-alpha.5）
+npx elecon preview ./examples/01-portal-notices --live
+npx elecon preview ./examples/02-cas-academic --live
+npx elecon preview ./examples/03-interactive-write --live
 
 # 升级 @elecon/sdk 与 @elecon/cli（>= 1.0.0-alpha.4 启用全门禁与升级自检）
 npm install -D @elecon/sdk@latest @elecon/cli@latest

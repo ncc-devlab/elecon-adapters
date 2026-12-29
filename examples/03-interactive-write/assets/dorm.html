@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>宿舍能源与空调控制面板（零出网 PackagePage）</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; font-family: system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    h1 { font-size: 16px; margin: 0 0 6px; }
+    .meta { font-size: 12px; color: #64748b; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    button { border: 1px solid #cbd5e1; background: #fff; padding: 8px 12px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+    button.primary { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 10px; font-size: 12px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>宿舍能源与空调控制台</h1>
+    <div class="meta">零外部网络出网沙箱页：所有读写经由 <code>window.eleconPage.query / invoke</code> 委托同包受信脚本。</div>
+    <div class="row">
+      <button id="refreshBtn" class="primary">刷新房间状态</button>
+      <button id="temp25Btn">设为制冷 25°C</button>
+      <button id="temp26Btn">设为制冷 26°C</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="meta">实时响应</div>
+    <pre id="out">点击「刷新房间状态」开始...</pre>
+  </div>
+  <script>
+    const out = document.getElementById("out");
+    function show(v) { out.textContent = JSON.stringify(v, null, 2); }
+    document.getElementById("refreshBtn").onclick = async () => {
+      try {
+        show(await window.eleconPage.query("page.query", { query: "dorm_summary" }));
+      } catch (err) {
+        show({ error: err.code || err.message || String(err) });
+      }
+    };
+    async function sendTemp(targetTempC) {
+      try {
+        show(await window.eleconPage.invoke("set_temp", JSON.stringify({ targetTempC })));
+      } catch (err) {
+        show({ error: err.code || err.message || String(err) });
+      }
+    }
+    document.getElementById("temp25Btn").onclick = () => sendTemp(25);
+    document.getElementById("temp26Btn").onclick = () => sendTemp(26);
+  </script>
+</body>
+</html>

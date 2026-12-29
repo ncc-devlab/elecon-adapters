@@ -8,10 +8,12 @@
     "node": ">=20"
   },
   "scripts": {
-    "check": "npm run check:packages && npm test",
+    "check": "npm run check:packages && npm run check:examples && npm test && npm run test:examples",
     "check:packages": "elecon check school-scripts",
+    "check:examples": "elecon check examples",
     "summary": "node scripts/manifest-summary.mjs",
-    "test": "node scripts/run-tests.mjs"
+    "test": "node scripts/run-tests.mjs",
+    "test:examples": "node scripts/run-tests.mjs --root examples"
   },
   "devDependencies": {
     "@elecon/cli": "^1.0.0-alpha.3",

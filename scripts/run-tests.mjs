@@ -10,9 +10,17 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const packagesRoot = join(root, "school-scripts");
-
-const targets = process.argv.slice(2);
+const rawArgs = process.argv.slice(2);
+let baseDirName = "school-scripts";
+const targets = [];
+for (let i = 0; i < rawArgs.length; i += 1) {
+  if (rawArgs[i] === "--root" && rawArgs[i + 1]) {
+    baseDirName = rawArgs[++i];
+  } else {
+    targets.push(rawArgs[i]);
+  }
+}
+const packagesRoot = join(root, baseDirName);
 const packageNames =
   targets.length > 0
     ? targets
