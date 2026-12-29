@@ -6,12 +6,13 @@
 
 ## 仓内包一览
 
-| 路径 | 说明 |
-|---|---|
-| `school-scripts/fudan/` | 复旦大学本科生院公开通知 |
-| `school-scripts/xjt/` | 西安交通大学教务处公开通知（列表 + 详情） |
-| `school-scripts/thu/` | 清华大学 THU Info 公开公告（列表 + 详情） |
-| `school-scripts/helloworld/` | 离线合成示例包 |
+| 路径 | Package ID | 说明 |
+|---|---|---|
+| `school-scripts/xidian/` | `school-xidian-undergraduate` / `school-xidian-postgraduate` | 西安电子科技大学本/研官方基础包（教务、课表、成绩、考试、空教室、通知、一卡通、图书馆、水电空调、黄页、教师检索；MPL-2.0） |
+| `school-scripts/fudan/` | `school-fudan` | 复旦大学本科生院公开通知 |
+| `school-scripts/xjt/` | `school-xjtu` | 西安交通大学教务处公开通知（列表 + 详情） |
+| `school-scripts/thu/` | `school-thu` | 清华大学 THU Info 公开公告（列表 + 详情） |
+| `school-scripts/helloworld/` | `example-hello` | 离线合成示例包（不进入官方目录） |
 
 ## 常用命令
 

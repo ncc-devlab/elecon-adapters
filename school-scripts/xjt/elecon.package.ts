@@ -2,10 +2,15 @@ import { defineAdapter } from "@elecon/sdk";
 import { capabilities } from "./src/index.js";
 
 export default defineAdapter({
-  id: "community-xjt-notices",
+  id: "school-xjtu",
   version: "1.0.0",
   schoolId: "xjtu",
-  name: "西安交通大学教务处公开通知（社区）",
+  name: "西安交通大学",
+  school: {
+    id: "xjtu",
+    name: "西安交通大学",
+    type: { id: "undergraduate", name: "本科生" },
+  },
   origins: ["https://dean.xjtu.edu.cn"],
   capabilities: {
     "notice.list": capabilities["notice.list"],
