@@ -13,7 +13,7 @@
     "test": "node scripts/run-tests.mjs"
   },
   "devDependencies": {
-    "@elecon/cli": "file:./.sdk/elecon-cli.tgz",
-    "@elecon/sdk": "file:./.sdk/elecon-sdk.tgz"
+    "@elecon/cli": "^1.0.0-alpha.3",
+    "@elecon/sdk": "^1.0.0-alpha.3"
   }
 }
