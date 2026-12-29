@@ -2,24 +2,26 @@
 
 import { createXidianAdapter } from "./adapter.js";
 import { climateBindingDataset } from "./datasets.js";
-import { IDS_CREDENTIALS } from "./errors.js";
+
+const CLIMATE_CREDENTIALS = ["xidian.climate/device"];
 
 export default createXidianAdapter("undergraduate", {
-  origins: ["https://gxkt.juhaolian.cn"],
+  origins: ["https://ignypt.xidian.edu.cn", "https://gxkt.juhaolian.cn"],
   permissions: { scanner: true },
   datasets: [climateBindingDataset],
   capabilities: ({ idsSession }) => ({
     "climate.devices": {
-      credentials: [...IDS_CREDENTIALS, "xidian.climate/device"],
+      credentials: CLIMATE_CREDENTIALS,
       datasets: [climateBindingDataset],
       run: async (ctx, params) => (await import("./climate.js")).climateDevices(ctx, params),
     },
     "climate.status": {
-      credentials: [...IDS_CREDENTIALS, "xidian.climate/device"],
+      credentials: CLIMATE_CREDENTIALS,
       datasets: [climateBindingDataset],
       run: async (ctx, params) => (await import("./climate.js")).climateStatus(ctx, params),
     },
     "climate.command": {
+      credentials: CLIMATE_CREDENTIALS,
       datasets: [climateBindingDataset],
       run: async (ctx, params) => (await import("./climate.js")).climateCommand(ctx, params),
     },

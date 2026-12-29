@@ -2,4 +2,6 @@
 
 import { createXidianAdapter } from "./adapter.js";
 
-export default createXidianAdapter("postgraduate");
+export default createXidianAdapter("postgraduate", {
+  origins: ["https://yjspt.xidian.edu.cn"],
+});

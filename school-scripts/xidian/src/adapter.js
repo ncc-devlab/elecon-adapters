@@ -11,8 +11,13 @@ const BANNER = `/*! Copyright 2023-2025 BenderBlog Rodriguez and contributors.
  */`;
 
 const SHARED_ORIGINS = [
-  "https://*.xidian.edu.cn",
+  "https://ids.xidian.edu.cn",
+  "https://ehall.xidian.edu.cn",
   "http://ehall.xidian.edu.cn",
+  "https://v8scan.xidian.edu.cn",
+  "https://xxcapp.xidian.edu.cn",
+  "https://faculty.xidian.edu.cn",
+  "https://jwc.xidian.edu.cn",
   "https://tyrzfw.chaoxing.com",
   "https://mfindxidian.libsp.cn",
 ];

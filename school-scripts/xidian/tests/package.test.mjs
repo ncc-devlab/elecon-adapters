@@ -16,15 +16,6 @@ import {
 
 const projectDir = fileURLToPath(new URL("..", import.meta.url));
 
-function allowsSubdomain(origins, targetUrl) {
-  const { protocol, hostname } = new URL(targetUrl);
-  return origins.some((rule) => {
-    if (rule === `${protocol}//${hostname}`) return true;
-    const prefix = `${protocol}//*.`;
-    return rule.startsWith(prefix) && hostname.endsWith(`.${rule.slice(prefix.length)}`);
-  });
-}
-
 test("xidian: undergraduate & postgraduate base packages compile deterministically with strict manifest boundaries", async () => {
   const compiled = await compilePackageProject(projectDir);
   assert.equal(compiled.length, 2);
@@ -65,14 +56,37 @@ test("xidian: undergraduate & postgraduate base packages compile deterministical
     assert.equal(manifest.scanner === true, role === "undergraduate");
     assert.equal(manifest.capabilities.length, role === "undergraduate" ? 26 : 21);
     assert.deepEqual(Object.keys(manifest.localization.messages).sort(), ["en", "fa", "ru", "uz", "zh"]);
-    assert.ok(manifest.network.origins.includes("https://*.xidian.edu.cn"));
+    assert.equal(
+      manifest.network.origins.some((o) => o.includes("*")),
+      false,
+      "manifest origins must enumerate exact hostnames without wildcards",
+    );
+    for (const shared of [
+      "https://ids.xidian.edu.cn",
+      "https://ehall.xidian.edu.cn",
+      "http://ehall.xidian.edu.cn",
+      "https://v8scan.xidian.edu.cn",
+      "https://xxcapp.xidian.edu.cn",
+      "https://faculty.xidian.edu.cn",
+      "https://jwc.xidian.edu.cn",
+      "https://tyrzfw.chaoxing.com",
+      "https://mfindxidian.libsp.cn",
+    ]) {
+      assert.ok(manifest.network.origins.includes(shared), `${role} missing shared origin ${shared}`);
+    }
     assert.equal(manifest.network.origins.includes("https://pids.xidian.one"), false);
     assert.equal(manifest.network.origins.includes("https://rateprofessors.xidian.one"), false);
+    assert.equal(manifest.network.origins.includes("https://ignypt.xidian.edu.cn"), role === "undergraduate");
     assert.equal(manifest.network.origins.includes("https://gxkt.juhaolian.cn"), role === "undergraduate");
-    assert.ok(allowsSubdomain(manifest.network.origins, "https://faculty.xidian.edu.cn/"));
-    assert.ok(allowsSubdomain(manifest.network.origins, "https://ignypt.xidian.edu.cn/"));
-    assert.ok(allowsSubdomain(manifest.network.origins, "https://xxcapp.xidian.edu.cn/"));
-    assert.ok(allowsSubdomain(manifest.network.origins, "https://yjspt.xidian.edu.cn/"));
+    assert.equal(manifest.network.origins.includes("https://yjspt.xidian.edu.cn"), role === "postgraduate");
+    if (role === "undergraduate") {
+      for (const capId of ["climate.devices", "climate.status", "climate.command"]) {
+        const cap = manifest.capabilities.find((c) => c.id === capId);
+        assert.deepEqual(cap?.credentials, ["xidian.climate/device"], `${capId} least-privilege credentials`);
+      }
+    }
+    assert.ok(desc.files.some((file) => file.path === "data/phone_directory.json"));
+    assert.ok(desc.files.some((file) => file.path === "licenses/LICENSE.txt"));
     assert.deepEqual(manifest.home, [{ capability: "term.list", params: { includePast: true } }]);
     assert.ok(source.includes("MPL-2.0"));
 

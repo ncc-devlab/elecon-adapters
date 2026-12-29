@@ -49,6 +49,8 @@
   "error.classroom_building_required": "Select a building to query available classrooms.",
   "error.classroom_building_not_unique": "The building name matches multiple buildings. Select a specific building.",
   "error.classroom_zone_building_conflict": "The selected building does not belong to the chosen campus.",
+  "account.school.name": "Xidian Unified Authentication (IDS)",
+  "account.school.instructions": "Enter your student ID and IDS password to sign in; if a verification challenge appears, switch to the school web page to finish signing in.",
   "classroom.legendFree": "Free",
   "classroom.legendCourse": "Course",
   "classroom.legendCourseDesc": "Regular or rescheduled class",
