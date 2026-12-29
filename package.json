@@ -10,6 +10,7 @@
   "scripts": {
     "check": "npm run check:packages && npm test",
     "check:packages": "elecon check school-scripts",
+    "summary": "node scripts/manifest-summary.mjs",
     "test": "node scripts/run-tests.mjs"
   },
   "devDependencies": {

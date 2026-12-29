@@ -1,11 +1,16 @@
 name: community-adapters-ci
 
-# 社区包静态闸门：通过官方精炼 @elecon/cli 静态校验全部包清单/权限/分块，并运行离线合成测试。
-# CI 不持有发布者私钥；签名产物由维护者在离线/受保护环境生成。
+# 官方开源适配器仓零 Secret 静态闸门：
+# 1. 静态校验全部包清单 / AST 权限 / 分块（不接触任何签名私钥）
+# 2. 运行全部离线合成单元测试
+# 3. 输出 Manifest 与权限面摘要到 Job Summary，辅助维护者审阅
 on:
   pull_request:
   push:
     branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   check:
@@ -21,5 +26,8 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Check all community adapters & run unit tests
+      - name: Check all adapters & run offline tests
         run: npm run check
+
+      - name: Publish Manifest & Permission summary
+        run: npm run summary

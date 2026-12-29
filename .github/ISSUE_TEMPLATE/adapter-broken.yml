@@ -1,0 +1,44 @@
+name: 学校适配器接口故障报修
+description: 反馈某所学校页面/接口改版导致的解析失败或报错（可直接用于人工或 AI 极速热修）
+title: "[Fix] <学校包 ID>: <简述失败能力与现象>"
+labels: ["bug", "adapter-fix"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ⚠ **数据卫生红线**：严禁粘贴真实学号、密码、Cookie、身份证、手机号或未脱敏原始抓包（HAR）。本地抓包请先运行 `npx elecon har sanitize` 脱敏。
+  - type: input
+    id: package_id
+    attributes:
+      label: 包标识（Package ID）
+      placeholder: 例如 school-xjt-notices / community-thu-notices
+    validations:
+      required: true
+  - type: input
+    id: capability
+    attributes:
+      label: 受影响的能力（Capability）
+      placeholder: 例如 notice.list / notice.detail / schedule.week
+    validations:
+      required: true
+  - type: input
+    id: error_code
+    attributes:
+      label: 客户端脱敏错误码或现象
+      placeholder: 例如 source_response_invalid / network_denied / schema_validation_failed
+    validations:
+      required: true
+  - type: textarea
+    id: sanitized_sample
+    attributes:
+      label: 脱敏后的页面结构/接口变化说明（不含任何个人隐私）
+      placeholder: 描述目标 URL、HTML 选择器或 JSON 字段的新旧变化；可附脱敏后的最小结构片段。
+    validations:
+      required: true
+  - type: checkboxes
+    id: hygiene
+    attributes:
+      label: 隐私确认
+      options:
+        - label: 我确认以上内容不含任何真实账号凭据、Cookie、学号、手机号或个人隐私数据
+          required: true

@@ -1,0 +1,43 @@
+name: 新学校适配器接入请求
+description: 提议接入新的高校官方适配器包（仅限合规公开校园服务）
+title: "[School] <学校名称>（<培养类型>）"
+labels: ["enhancement", "new-school"]
+body:
+  - type: input
+    id: school_name
+    attributes:
+      label: 学校名称与培养类型
+      placeholder: 例如：示例大学（本科生 / 研究生 / 通用）
+    validations:
+      required: true
+  - type: input
+    id: portal_origins
+    attributes:
+      label: 官方门户/教务系统域名（仅域名，不含个人链接参数）
+      placeholder: 例如：https://jwc.example.edu.cn
+    validations:
+      required: true
+  - type: input
+    id: capabilities
+    attributes:
+      label: 优先希望接入的能力
+      placeholder: 例如：notice.list, notice.detail, schedule.week, grades.list
+    validations:
+      required: true
+  - type: dropdown
+    id: network_access
+    attributes:
+      label: 是否需要校园内网环境
+      options:
+        - 公网可直接访问
+        - 仅校园内网可达（需校内 Wi-Fi 或独立隧道）
+        - 部分公开、部分需内网
+    validations:
+      required: true
+  - type: checkboxes
+    id: contributor
+    attributes:
+      label: 协作意愿
+      options:
+        - label: 我愿意协助提供脱敏页面样本或在本地验证 PR
+          required: false
