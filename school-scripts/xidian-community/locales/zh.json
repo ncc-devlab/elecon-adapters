@@ -1,4 +1,0 @@
-{
-  "account.pids.name": "西电社区匿名身份（pIDS）",
-  "account.pids.instructions": "使用已登录的西电统一认证会话生成一次性 TLSNotary 匿名在读证明，换取 90 天社区票据（密码与校园 Cookie 仅在本地脱敏，不发送给社区服务）。"
-}
