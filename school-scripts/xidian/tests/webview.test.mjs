@@ -2,100 +2,81 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createLogin } from "../src/login.js";
+import { IDS_ACCOUNT_URLS } from "../src/webview_login.js";
 import { harness, response } from "./fixtures/webview.fixture.mjs";
 
-test("IDS settles in two snapshots 250ms apart and blocks touches before business exchange", async () => {
+test("IDS interaction restricts origins, proves staged cookies before save, then exchanges business ticket", async () => {
   const h = harness();
+  const interact = h.ctx.browser.interact;
+  let capturedOptions;
+  h.ctx.browser.interact = async (options) => {
+    capturedOptions = options;
+    return interact(options);
+  };
   await createLogin("undergraduate")(h.ctx);
-  const probes = h.events.filter(([type]) => type === "inspect");
-  assert.deepEqual(
-    probes.map(([, , delay]) => delay),
-    [0, 250],
+  assert.deepEqual(capturedOptions.origins, ["https://ids.xidian.edu.cn"]);
+  assert.deepEqual(capturedOptions.cookieUrls, IDS_ACCOUNT_URLS);
+  assert.ok(capturedOptions.inject.includes("selectRememberMe"));
+  const verifyAt = h.events.findIndex(
+    ([type, url]) => type === "request" && url.endsWith("/personalInfo/accountSecurity/accountSetting"),
   );
-  assert.equal(h.events.filter(([type]) => type === "cookies").length, 12);
-  const busyAt = h.events.findIndex(([type, busy]) => type === "busy" && busy);
-  assert.ok(busyAt < h.events.findIndex(([type]) => type === "cookies"));
-  assert.ok(busyAt < h.events.findIndex(([type]) => type === "request"));
+  const saveIdsAt = h.events.findIndex(([type, key]) => type === "save" && key === "ids");
+  const exchangeAt = h.events.findIndex(
+    ([type, url]) => type === "request" && url.includes("/authserver/login?service="),
+  );
+  assert.ok(verifyAt >= 0 && verifyAt < saveIdsAt && saveIdsAt < exchangeAt);
 });
 
-test("IDS cookie rotation restarts settling and cookie order does not delay completion", async () => {
-  for (const rotate of [true, false]) {
-    const h = harness();
-    let reads = 0;
-    h.ctx.browser.cookies = async () => {
-      const sample = Math.floor(reads++ / 6);
-      const cookies = [
-        {
-          name: "CASTGC",
-          value: rotate && sample === 0 ? "EXAMPLE_SYNTHETIC_INITIAL" : "EXAMPLE_SYNTHETIC_GLOBAL",
-          path: "/authserver",
-        },
-        { name: "JSESSIONID", value: "EXAMPLE_SYNTHETIC_SESSION", path: "/" },
-      ];
-      return sample % 2 ? cookies.reverse() : cookies;
-    };
-    await createLogin("undergraduate")(h.ctx);
-    assert.equal(reads, rotate ? 18 : 12);
-  }
-});
-
-test("empty or continuously rotating IDS cookies never commit a session", async () => {
-  for (const empty of [false, true]) {
-    const h = harness();
-    let sample = 0;
-    h.ctx.browser.cookies = async () =>
-      empty ? [] : [{ name: "CASTGC", value: `EXAMPLE_SYNTHETIC_ROTATING_${sample++}`, path: "/authserver" }];
-    await assert.rejects(createLogin("undergraduate")(h.ctx), /xidian_login_unstable/);
+test("closed, timedOut, or empty-cookie IDS interaction never saves or exchanges a session", async () => {
+  for (const scenario of ["closed", "timedOut", "emptyCookies"]) {
+    const h = harness(scenario === "emptyCookies" ? {} : { interactStatus: scenario });
+    if (scenario === "emptyCookies") h.ctx.browser.cookies = async () => [];
+    const expected =
+      scenario === "closed"
+        ? /input_cancelled/
+        : scenario === "timedOut"
+          ? /xidian_login_timeout/
+          : /academic_response_invalid/;
+    await assert.rejects(createLogin("undergraduate")(h.ctx), expected);
     assert.equal(h.records.size, 0);
     assert.ok(!h.events.some(([type]) => type === "request"));
   }
 });
 
-test("cancellation while harvesting under the overlay never saves or exchanges a session", async () => {
-  const h = harness();
-  h.ctx.browser.cookies = async () => {
-    throw new Error("script_cancelled");
-  };
-  await assert.rejects(createLogin("undergraduate")(h.ctx), /script_cancelled/);
-  assert.ok(h.events.some(([type, busy]) => type === "busy" && busy));
+test("IDS page completion rejected by native accountSetting proof never saves or runs business", async () => {
+  const h = harness({ verifyIdsOk: false });
+  await assert.rejects(createLogin("undergraduate")(h.ctx), /authentication_required/);
   assert.equal(h.records.size, 0);
-  assert.ok(!h.events.some(([type]) => type === "request"));
+  assert.ok(!h.events.some(([type, url]) => type === "request" && url.includes("ehall.xidian.edu.cn")));
 });
 
-test("returning to MFA clears the overlay and navigation during snapshots cannot save", async () => {
-  for (const lateNavigation of [false, true]) {
-    const h = harness();
-    const evaluate = h.ctx.browser.evaluate;
-    let probes = 0;
-    h.ctx.browser.evaluate = async (fn, ...args) => {
-      const state = await evaluate(fn, ...args);
-      if (fn.name === "inspectIdsLocation") return null;
-      probes++;
-      return (!lateNavigation && probes > 1) || (lateNavigation && probes > 2) ? { ready: false } : state;
-    };
-    await assert.rejects(createLogin("undergraduate")(h.ctx), /xidian_login_timeout/);
-    assert.ok(h.events.some(([type, busy]) => type === "busy" && busy === false));
-    assert.equal(h.records.size, 0);
-  }
+test("missing browser.interact fails before any I/O", async () => {
+  const h = harness();
+  delete h.ctx.browser.interact;
+  await assert.rejects(createLogin("undergraduate")(h.ctx), /xidian_login_browser_required/);
+  assert.equal(h.events.length, 0);
+  assert.equal(h.records.size, 0);
 });
 
 for (const role of ["undergraduate", "postgraduate"]) {
   test(`${role}: default login only renders official IDS and commits verified API session`, async () => {
     const system = role === "postgraduate" ? "yjspt" : "ehall";
-    const h = harness({ system });
-    const out = await createLogin(role)(h.ctx, { studentId: "EXAMPLE_SYNTHETIC_ACCOUNT" });
+    const h = harness({ system, subject: "2026000001" });
+    const out = await createLogin(role)(h.ctx);
     assert.equal(h.events.filter(([type]) => type === "open").length, 1);
     const saved = JSON.parse(h.records.get(system));
     assert.equal(saved.data.authFlow, "webview");
-    assert.equal(saved.data.studentId, "EXAMPLE_SYNTHETIC_ACCOUNT");
+    assert.equal(saved.data.verifiedSubject, "2026000001");
+    assert.equal(saved.data.studentId, "2026000001");
     assert.equal(saved.data.currentTerm, "2026-2027-1");
     assert.equal(saved.cookies[0].name, "MOD_AUTH_CAS");
     assert.equal(JSON.parse(h.records.get("ids")).cookies[0].value, "EXAMPLE_SYNTHETIC_ROTATED");
     assert.ok(
       h.events.findIndex(([type, key]) => type === "save" && key === "ids") <
-        h.events.findIndex(([type]) => type === "request"),
+        h.events.findIndex(([type, url]) => type === "request" && url.includes("/authserver/login?service=")),
     );
     assert.ok(!JSON.stringify(out).includes("SYNTHETIC"));
+    assert.ok(!JSON.stringify(out).includes("2026000001"));
     assert.ok(!JSON.stringify(h.events.filter(([type]) => type === "log")).includes("SYNTHETIC"));
   });
 }
@@ -126,7 +107,9 @@ test("unverified IDS and cancellation never issue native requests or save cookie
 
 test("service MFA or renewed password page fails without submitting credentials or replacing business", async () => {
   const h = harness();
+  const baseFetch = h.ctx.fetch;
   h.ctx.fetch = async (url, init) => {
+    if (url.endsWith("/personalInfo/accountSecurity/accountSetting")) return baseFetch(url, init);
     assert.equal(init.method, "GET");
     return response(url, "<form id=pwdFromId>学校 MFA</form>");
   };
@@ -137,13 +120,15 @@ test("service MFA or renewed password page fails without submitting credentials 
 
 test("service redirect outside declared origins is rejected before sending cookies", async () => {
   const h = harness();
-  let requests = 0;
-  h.ctx.fetch = async (url) => {
-    requests++;
+  const baseFetch = h.ctx.fetch;
+  let exchangeRequests = 0;
+  h.ctx.fetch = async (url, init) => {
+    if (url.endsWith("/personalInfo/accountSecurity/accountSetting")) return baseFetch(url, init);
+    exchangeRequests++;
     return response(url, "", { status: 302, location: "https://evil.invalid/?ticket=EXAMPLE_SYNTHETIC" });
   };
   await assert.rejects(createLogin("undergraduate")(h.ctx), /xidian_redirect_origin_denied/);
-  assert.equal(requests, 1);
+  assert.equal(exchangeRequests, 1);
   assert.ok(h.records.has("ids"));
   assert.ok(!h.records.has("ehall"));
 });
@@ -154,8 +139,10 @@ test("harvested browser flow keeps the actual HTTP business origin without inher
     "ids",
     JSON.stringify({ version: 1, service: "ids", cookies: [], data: { authFlow: "pda" } }),
   );
+  const baseFetch = h.ctx.fetch;
   const seen = [];
   h.ctx.fetch = async (url, init) => {
+    if (url.endsWith("/personalInfo/accountSecurity/accountSetting")) return baseFetch(url, init);
     seen.push(url);
     if (url.startsWith("https://ids.xidian.edu.cn/"))
       return response(url, "", {

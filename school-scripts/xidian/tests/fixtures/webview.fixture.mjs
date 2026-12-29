@@ -2,7 +2,15 @@
 // Synthetic WebView snapshots and CAS/API responses; never school traffic.
 import assert from "node:assert/strict";
 
-export function harness({ system = "ehall", cancel = false, badProbe = false, idsReady = true } = {}) {
+export function harness({
+  system = "ehall",
+  cancel = false,
+  badProbe = false,
+  idsReady = true,
+  subject = "2026000001",
+  verifyIdsOk = true,
+  interactStatus,
+} = {}) {
   let clock = 1000;
   const events = [];
   const records = new Map();
@@ -37,22 +45,8 @@ export function harness({ system = "ehall", cancel = false, badProbe = false, id
         assert.equal(new URL(url).host, "ids.xidian.edu.cn");
         events.push(["restore", url]);
       },
-      async setBusy(busy) {
-        events.push(["busy", busy]);
-      },
-      async evaluate(fn, stage, delay) {
-        if (fn.name === "inspectIdsLocation") {
-          events.push(["location"]);
-          return "https://ids.xidian.edu.cn/personalInfo/personalMobile/index.html";
-        }
-        assert.equal(fn.name, "inspectLoginPage");
-        assert.equal(stage, "ids");
-        clock += delay ?? 0;
-        events.push(["inspect", stage, delay]);
-        return {
-          ready: idsReady,
-          page: "https://ids.xidian.edu.cn/personalInfo/personalMobile/index.html",
-        };
+      async evaluate() {
+        throw new Error("unexpected_browser_evaluate");
       },
       async cookies(url) {
         events.push(["cookies", url]);
@@ -66,12 +60,33 @@ export function harness({ system = "ehall", cancel = false, badProbe = false, id
           },
         ];
       },
+      async interact(options) {
+        events.push(["interact", options.origins]);
+        if (interactStatus) return { status: interactStatus, value: null, cookies: [] };
+        if (!idsReady) return { status: "timedOut", value: null, cookies: [] };
+        return {
+          status: "completed",
+          value: { ready: true },
+          cookies: await Promise.all(
+            (options.cookieUrls ?? []).map(async (url) => ({
+              url,
+              cookies: await ctx.browser.cookies(url),
+            })),
+          ),
+        };
+      },
     },
     async fetch(url, init) {
       const parsed = new URL(url);
       events.push(["request", url, init]);
       assert.equal(init.redirect, "manual");
       if (parsed.host === "ids.xidian.edu.cn") {
+        if (parsed.pathname === "/personalInfo/accountSecurity/accountSetting") {
+          assert.equal(init.method, "POST");
+          return verifyIdsOk
+            ? response(url, { code: 0, datas: { userid: subject } })
+            : response("https://ids.xidian.edu.cn/authserver/login", "<form id=pwdFromId></form>");
+        }
         assert.equal(parsed.pathname, "/authserver/login");
         assert.equal(init.method, "GET");
         assert.equal(parsed.searchParams.get("service"), service);

@@ -15,8 +15,7 @@ import {
   verifyIdsWithClient,
 } from "./ids_verification.js";
 import { IDS_ACCOUNT_DISABLED, IDS_PASSWORD_REJECTED, passwordFields } from "./login_fields.js";
-import { PDA_UA } from "./pda_constants.js";
-import { createClient, encodeForm, readSession } from "./session.js";
+import { createClient, encodeForm, PDA_UA, readSession } from "./session.js";
 import { solveSliderPixels } from "./slider_captcha.js";
 
 export { saveHttpDevice };
@@ -428,7 +427,6 @@ function isFallbackWorthy(error) {
     "xidian_captcha_piece_empty",
     "xidian_http_non_json_response",
     "xidian_ids_form_invalid",
-    "xidian_ids_continue_invalid",
     "xidian_ids_salt_invalid",
   ].some((value) => value === code || value === message);
 }

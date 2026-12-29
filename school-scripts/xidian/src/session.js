@@ -15,9 +15,12 @@ import {
   resolveUrl as netResolveUrl,
 } from "elecon:net";
 import { failure } from "./errors.js";
-import { PDA_UA } from "./pda_constants.js";
 
 export { encodeForm };
+
+// Exact default idsDio UA from traintime_pda/lib/repository/network_client.dart.
+export const PDA_UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 XDYou/2.0.0";
 
 export const AUTH_NAMESPACE = "xidian.auth";
 const address = { namespace: AUTH_NAMESPACE };
@@ -94,6 +97,14 @@ export function cookieHeader(session, url, now) {
 
 export function browserCookiesForUrl(session, url, now) {
   return netBrowserCookiesForUrl(session, url, now, SITE_SCOPE);
+}
+
+export async function restore(ctx, session, urls) {
+  if (!session) return;
+  for (const url of urls) {
+    const cookies = browserCookiesForUrl(session, url, ctx.now());
+    if (cookies.length) await ctx.browser.setCookies(url, cookies);
+  }
 }
 
 export function parseSetCookie(line, url, now) {

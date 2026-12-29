@@ -35,6 +35,7 @@ function passwordHarness(options = {}) {
     return webviewFetch(url, init);
   };
   const evaluate = h.ctx.browser.evaluate;
+  const interact = h.ctx.browser.interact;
   let outcomeChecks = 0;
   h.ctx.browser.evaluate = async (fn, ...args) => {
     if (typeof fn === "string") {
@@ -48,14 +49,28 @@ function passwordHarness(options = {}) {
       if (options.submitError) throw options.submitError;
       return options.submission ?? "submitted";
     }
-    if (fn.name === "inspectPasswordOutcome") {
-      outcomeChecks++;
-      if (options.outcomeError) throw options.outcomeError;
-      return typeof options.outcome === "function"
-        ? options.outcome(outcomeChecks)
-        : (options.outcome ?? null);
-    }
     return evaluate(fn, ...args);
+  };
+  h.ctx.browser.interact = async (interactOptions) => {
+    if (options.outcomeError) {
+      outcomeChecks++;
+      throw options.outcomeError;
+    }
+    if (options.outcome !== undefined) {
+      for (let poll = 0; poll < 10; poll++) {
+        outcomeChecks++;
+        const state =
+          typeof options.outcome === "function" ? options.outcome(outcomeChecks) : options.outcome;
+        if (state === "credentialsRejected" || state === "accountDisabled") {
+          return { status: "completed", value: { outcome: state }, cookies: [] };
+        }
+        if (state === null) {
+          return interact(interactOptions);
+        }
+      }
+      return { status: "timedOut", value: null, cookies: [] };
+    }
+    return interact(interactOptions);
   };
   h.ctx.accounts = {
     async password(id, request) {
@@ -125,7 +140,7 @@ for (const outcome of ["credentialsRejected", "accountDisabled"]) {
 test("visible CAPTCHA/MFA stays open until user completes it, without password resubmission", async () => {
   const h = passwordHarness({ outcome: (poll) => (poll <= 3 ? "interactionRequired" : null) });
   await passwordLogin(h.ctx, { system: "ehall" }, "undergraduate");
-  assert.ok(h.outcomeChecks() >= 5, "challenge completion still needs two stable authenticated snapshots");
+  assert.equal(h.outcomeChecks(), 4);
   assert.equal(h.calls.filter((c) => c[0] === "submit").length, 1);
   assert.equal(h.calls.at(-1)[2].outcome, "unknown");
   assert.equal(h.events.filter((e) => e[0] === "open").length, 1);
@@ -140,44 +155,32 @@ test("pre-submit challenge handoff keeps the official page without another passw
   assert.equal(h.calls.at(-1)[2].outcome, "unknown");
   assert.equal(h.events.filter((e) => e[0] === "open").length, 1);
 });
-test("unresolved challenge times out as interaction required, preserving password classification", async () => {
+test("unresolved challenge times out without saving credentials or resubmitting password", async () => {
   const h = passwordHarness({ outcome: "interactionRequired" });
   await assert.rejects(
     passwordLogin(h.ctx, { system: "ehall" }, "undergraduate"),
-    (error) =>
-      error.code === "authentication_timeout" &&
-      error.authOutcome === "interactionRequired" &&
-      error.authStage === "primaryVerification",
+    (error) => error.code === "authentication_timeout" && error.authStage === "primaryVerification",
   );
-  assert.equal(h.calls.filter((c) => c[0] === "submit").length, 1);
-  assert.equal(h.calls.at(-1)[2].outcome, "interactionRequired");
-  assert.equal(h.events.filter((e) => e[0] === "request" || e[0] === "cookies").length, 0);
-});
-test("repeated structured browser failures stop after three reads, without resubmitting", async () => {
-  const error = Object.assign(new Error("sanitized host message"), { code: "browser_failed" });
-  const h = passwordHarness({ outcomeError: error });
-  await assert.rejects(
-    passwordLogin(h.ctx, { system: "ehall" }, "undergraduate"),
-    (actual) => actual === error && actual.authStage === "primaryVerification",
-  );
-  assert.equal(h.outcomeChecks(), 3);
   assert.equal(h.calls.filter((c) => c[0] === "submit").length, 1);
   assert.equal(h.calls.at(-1)[2].outcome, "unknown");
+  assert.equal(h.events.filter((e) => e[0] === "request" || e[0] === "cookies").length, 0);
 });
-for (const error of [
-  Object.assign(new Error("browser_navigation_changed"), { code: "script_cancelled" }),
-  new Error("unexpected text browser_navigation_changed"),
-]) {
-  test(`nonretryable ${error.code ?? error.message} stops on the first read`, async () => {
+test("interaction bridge failures stop immediately at primaryVerification without resubmitting", async () => {
+  for (const error of [
+    Object.assign(new Error("sanitized host message"), { code: "browser_failed" }),
+    Object.assign(new Error("browser_navigation_changed"), { code: "script_cancelled" }),
+    new Error("unexpected text browser_navigation_changed"),
+  ]) {
     const h = passwordHarness({ outcomeError: error });
     await assert.rejects(
       passwordLogin(h.ctx, { system: "ehall" }, "undergraduate"),
-      (actual) => actual === error,
+      (actual) => actual === error && actual.authStage === "primaryVerification",
     );
     assert.equal(h.outcomeChecks(), 1);
     assert.equal(h.calls.filter((c) => c[0] === "submit").length, 1);
-  });
-}
+    assert.equal(h.calls.at(-1)[2].outcome, "unknown");
+  }
+});
 for (const code of ["browser_navigation_changed", "browser_not_loaded", "browser_failed"]) {
   test(`a lost password submit reply (${code}) continues on the same page`, async () => {
     const h = passwordHarness({ submitError: Object.assign(new Error("host failure"), { code }) });

@@ -10,10 +10,9 @@ import { htmlToText, loadHtml } from "elecon:html";
 import { failure } from "./errors.js";
 import { libraryClient, libraryJSON } from "./library_session.js";
 import { dateOnly, integer, moneyMinor, schoolDateTime, text } from "./normalize.js";
-import { PDA_UA } from "./pda_constants.js";
 import { withSchoolAuth } from "./school_auth.js";
 import { requireParams, serviceError } from "./service_session.js";
-import { createClient } from "./session.js";
+import { createClient, PDA_UA } from "./session.js";
 
 export { withSchoolAuth };
 

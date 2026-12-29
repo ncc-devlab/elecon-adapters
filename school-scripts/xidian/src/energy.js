@@ -7,9 +7,8 @@ import { errors } from "@elecon/sdk";
 import { encryptEnergy } from "./energy_crypto.js";
 import { failure } from "./errors.js";
 import { dateOnly, integer, number, schoolDateTime, text } from "./normalize.js";
-import { PDA_UA } from "./pda_constants.js";
 import { undergraduateOnly } from "./school_auth.js";
-import { createClient, parseUrl, readSession, saveSession } from "./session.js";
+import { createClient, parseUrl, PDA_UA, readSession, saveSession } from "./session.js";
 import { loginIds } from "./webview_login.js";
 
 const ORIGIN = "https://ignypt.xidian.edu.cn";

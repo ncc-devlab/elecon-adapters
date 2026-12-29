@@ -66,11 +66,7 @@ export function failure(message) {
   if (IDS_AUTH_REASONS.has(message) || message.startsWith("xidian_ids_mfa_")) {
     return errors.authRequired({ account: "school", reason: message });
   }
-  if (
-    SOURCE_INVALID_REASONS.has(message) ||
-    message.startsWith("xidian_ids_") ||
-    message.startsWith("xidian_pda_")
-  ) {
+  if (SOURCE_INVALID_REASONS.has(message) || message.startsWith("xidian_ids_")) {
     return errors.invalidResponse(message);
   }
   return new Error(message);

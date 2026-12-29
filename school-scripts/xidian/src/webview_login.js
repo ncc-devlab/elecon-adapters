@@ -2,7 +2,6 @@
 // ADR-034 §3/§5, ADR-035 §2/§3: the official page owns primary authentication.
 // Harvest verified SSO independently; business requests never render app HTML.
 import { errors } from "@elecon/sdk";
-import { IDS_ACCOUNT_URLS, inspectLoginPage, restore } from "./browser_login.js";
 import { failure } from "./errors.js";
 import {
   normalizeIdsFingerprint,
@@ -19,10 +18,22 @@ import {
   parseUrl,
   readSession,
   replaceBrowserCookiesForUrl,
+  restore,
   saveSession,
 } from "./session.js";
 
 const IDS_LOGIN = "https://ids.xidian.edu.cn/authserver/login";
+export const IDS_URLS = [
+  IDS_LOGIN,
+  "https://ids.xidian.edu.cn/authserver/reAuthCheck/reAuthLoginView.do",
+  "https://ids.xidian.edu.cn/authserver/bfp/info",
+];
+export const IDS_ACCOUNT_URLS = [
+  ...IDS_URLS,
+  "https://ids.xidian.edu.cn/personalInfo/personCenter/index.html",
+  "https://ids.xidian.edu.cn/personalInfo/personalMobile/index.html",
+  "https://ids.xidian.edu.cn/personalInfo/accountSecurity/accountSetting",
+];
 const TARGETS = {
   ehall: {
     origin: "https://ehall.xidian.edu.cn",
@@ -236,10 +247,10 @@ async function preparePasswordLogin(ctx, attempt, deadline, afterSubmit) {
 
 // ADR-040 §2: water/electricity reuse verified IDS without requiring E-Hall.
 export async function loginIds(ctx, params, role, handoff) {
-  if (!ctx.browser) throw new Error("xidian_login_browser_required");
+  if (!ctx.browser?.interact) throw new Error("xidian_login_browser_required");
   let deadline = ctx.now() + 100000;
   const ids = handoff || params.forceLogin ? null : await readSession(ctx, "ids");
-  const progress = { passwordAttempt: !!handoff?.attempt, system: params.system };
+  const progress = { system: params.system };
   await restore(ctx, ids, IDS_ACCOUNT_URLS);
   // Resume the HTTP session (for example an MFA challenge) in the official
   // document. The accepted password is never submitted a second time.
@@ -255,15 +266,13 @@ export async function loginIds(ctx, params, role, handoff) {
       preparePasswordLogin(ctx, handoff.attempt, deadline, handoff.afterSubmit),
     );
   const { cookies, verified, webDevice } = await loginStage(ctx, "primaryVerification", () =>
-    ctx.browser.interact
-      ? interactForIdsSession(ctx, ids, progress)
-      : waitForIdsSession(ctx, deadline, ids, progress),
+    interactForIdsSession(ctx, ids, progress),
   );
-  // SDK23 charges user interaction separately; subsequent network work remains bounded.
-  if (ctx.browser.interact) deadline = ctx.now() + 100000;
+  // User interaction is charged separately; subsequent network work remains bounded.
+  deadline = ctx.now() + 100000;
   const supplied = params.studentId ?? params.account;
   const subject = verified?.accountId;
-  const legacyStudentId = (typeof supplied === "string" ? supplied.trim() : "") || progress.studentId;
+  const legacyStudentId = typeof supplied === "string" ? supplied.trim() : "";
   const studentId = subject ? (/^\d{6,20}$/.test(subject) ? subject : undefined) : legacyStudentId;
   const metadata = {
     role,
@@ -393,93 +402,6 @@ export async function interactForIdsSession(ctx, previous, progress) {
         }
       : null;
   return { cookies: client.session.cookies, verified: state, ...(webDevice ? { webDevice } : {}) };
-}
-
-// ADR-039 §2: two authenticated, matching snapshots replace the legacy
-// multi-stage 1200ms settle window. Never log snapshot contents or page URLs.
-export async function waitForIdsSession(ctx, deadline, previous, progress) {
-  let fingerprint;
-  let sampleAt = 0;
-  let captures = 0;
-  let busy = false;
-  let transientFailures = 0;
-  let browserFailures = 0;
-  for (let poll = 0; poll < 150 && ctx.now() < deadline; poll++) {
-    let state;
-    try {
-      if (progress.passwordAttempt) {
-        const outcome = await ctx.browser.evaluate(
-          inspectPasswordOutcome,
-          IDS_PASSWORD_REJECTED.source,
-          IDS_ACCOUNT_DISABLED.source,
-        );
-        // The visible official page remains available for the user to solve
-        // its challenge. A challenge is neither a bad password nor permission
-        // to click submit again. Reset partial cookie evidence on every one.
-        progress.interactionRequired = outcome === "interactionRequired";
-        if (outcome && outcome !== "interactionRequired") {
-          throw failure(`xidian_login_required_${progress.system ?? "ehall"}`);
-        }
-      }
-      state = await ctx.browser.evaluate(inspectLoginPage, "ids", poll ? (busy ? 250 : 750) : 0);
-      transientFailures = 0;
-      browserFailures = 0;
-      if (progress.interactionRequired) state = { ready: false };
-    } catch (error) {
-      const code = browserErrorCode(error);
-      if (!["browser_navigation_changed", "browser_not_loaded", "browser_failed"].includes(code)) throw error;
-      // Retry only reads during navigation. Repeated failure is surfaced at
-      // its original stage instead of becoming a misleading login timeout.
-      if (++transientFailures >= 20 || (code === "browser_failed" && ++browserFailures >= 3)) throw error;
-      fingerprint = undefined;
-      if (busy) {
-        await ctx.browser.setBusy(false);
-        busy = false;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      continue;
-    }
-    if (typeof state?.studentId === "string" && /^\d{6,20}$/.test(state.studentId))
-      progress.studentId = state.studentId;
-    if (!state?.ready) {
-      fingerprint = undefined;
-      if (busy) {
-        await ctx.browser.setBusy(false);
-        busy = false;
-      }
-      continue;
-    }
-    if (!busy) {
-      await ctx.browser.setBusy(true);
-      busy = true;
-    }
-    if (++captures > 6) throw new Error("xidian_login_unstable");
-    const snapshots = await Promise.all(IDS_ACCOUNT_URLS.map((url) => ctx.browser.cookies(url)));
-    let cookies = previous?.cookies ?? [];
-    for (let i = 0; i < IDS_ACCOUNT_URLS.length; i++)
-      cookies = replaceBrowserCookiesForUrl(cookies, IDS_ACCOUNT_URLS[i], snapshots[i]);
-    const sorted = cookies.map((cookie) => JSON.stringify(cookie)).sort();
-    const next = JSON.stringify([state.page, sorted]);
-    if (!cookies.length || next !== fingerprint) {
-      fingerprint = cookies.length ? next : undefined;
-      sampleAt = ctx.now();
-      continue;
-    }
-    if (ctx.now() - sampleAt < 250) continue;
-    // Native Cookie reads may span navigation into login/MFA. The final
-    // location check performs no extra accountSetting request.
-    if ((await ctx.browser.evaluate(inspectIdsLocation)) !== state.page) {
-      fingerprint = undefined;
-      await ctx.browser.setBusy(false);
-      busy = false;
-      continue;
-    }
-    if (ctx.now() >= deadline) throw failure("xidian_login_timeout");
-    return { cookies };
-  }
-  const error = failure("xidian_login_timeout");
-  if (progress.interactionRequired) error.authOutcome = "interactionRequired";
-  throw error;
 }
 
 export function inspectIdsLocation() {

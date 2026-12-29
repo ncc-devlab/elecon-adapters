@@ -40,17 +40,3 @@ export function passwordFields(html) {
   }
   return selected;
 }
-
-export function continuation(html) {
-  const matches = loadHtml(html).forms("form#continue");
-  if (!matches.length) return null;
-  if (matches.length !== 1) throw failure("xidian_ids_continue_invalid");
-  const fields = {};
-  for (const node of matches[0].inputs) {
-    if (node.tag !== "input") continue;
-    if (!node.name || Object.hasOwn(fields, node.name)) throw failure("xidian_ids_continue_invalid");
-    fields[node.name] = node.value;
-  }
-  if (!Object.keys(fields).length) throw failure("xidian_ids_continue_invalid");
-  return fields;
-}

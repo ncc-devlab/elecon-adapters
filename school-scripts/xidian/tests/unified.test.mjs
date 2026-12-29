@@ -14,7 +14,7 @@ const createCapabilities = (role) => ({
 });
 
 // Exercise the production router with official-page SSO harvesting and native
-// business requests. Password protocol fixtures remain separate in pda.test.
+// business requests. Password protocol fixtures remain separate in http_login.test.
 import { harness } from "./fixtures/webview.fixture.mjs";
 
 for (const role of ["undergraduate", "postgraduate"]) {
