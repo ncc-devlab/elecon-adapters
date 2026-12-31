@@ -52,7 +52,7 @@ npx elecon sdk-ref --json
 
 循环运行直至全绿：
 ```bash
-npx elecon verify ./school-scripts/<school> --json   # (@elecon/cli >= 1.0.0-alpha.4)
+npx elecon verify ./school-scripts/<school> --json
 npm run check                                         # 全仓门禁兜底
 ```
 若用户需要用真实账号实网核验，由用户在本机自行运行 `npx elecon run ./school-scripts/<school> <cap> --live --redact-for-ai`，仅将脱敏结构与报错路径反馈给 AI 迭代修复。

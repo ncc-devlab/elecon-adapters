@@ -8,7 +8,7 @@
    ```bash
    npx elecon init --dir ./school-scripts/<name> --school-id <schoolId> --name "<学校名称>" --yes
    ```
-2. **查单一事实源契约**（`@elecon/cli >= 1.0.0-alpha.4`，不要凭记忆手猜字段）：
+2. **查单一事实源契约**（不要凭记忆手猜字段）：
    ```bash
    npx elecon schema --list
    npx elecon schema notice.list --example
@@ -29,7 +29,7 @@
    npm ci
    npm run check
    npm run summary
-   # 升级至 @elecon/cli >= 1.0.0-alpha.4 后可直接运行全门禁：
+   # 运行全门禁（含 QuickJS、PII 扫描与确定性构建校验）：
    npx elecon verify school-scripts/<name> --json
    ```
 

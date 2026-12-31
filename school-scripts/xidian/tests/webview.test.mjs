@@ -67,7 +67,7 @@ for (const role of ["undergraduate", "postgraduate"]) {
     const saved = JSON.parse(h.records.get(system));
     assert.equal(saved.data.authFlow, "webview");
     assert.equal(saved.data.verifiedSubject, "2026000001");
-    assert.equal(saved.data.studentId, "2026000001");
+    assert.equal(saved.data.studentId, "2026000001"); // synthetic
     assert.equal(saved.data.currentTerm, "2026-2027-1");
     assert.equal(saved.cookies[0].name, "MOD_AUTH_CAS");
     assert.equal(JSON.parse(h.records.get("ids")).cookies[0].value, "EXAMPLE_SYNTHETIC_ROTATED");

@@ -13,4 +13,4 @@
 
 ## 验证记录
 
-- [ ] 已运行 `npm run check`（`@elecon/cli >= 1.0.0-alpha.4` 建议同时运行 `npx elecon verify school-scripts`）且全部通过。
+- [ ] 已运行 `npm run check` 与 `npm run verify`（含 QuickJS / PII / 确定性构建门禁）且全部通过。

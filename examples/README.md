@@ -52,7 +52,7 @@
 无需安装 Flutter 或打包真机安装包，直接在本机 `127.0.0.1` 浏览器工作台预览任意案例（实时连线 `sandbox.elecon.app` + 自动执行 v1.0 Schema 校验 + 域名白名单审计 + 热重载）：
 
 ```bash
-# 1. 免真机即时预览（需要 @elecon/cli >= 1.0.0-alpha.5，或从主仓运行）
+# 1. 免真机即时预览
 npx elecon preview ./examples/01-portal-notices --live
 npx elecon preview ./examples/02-cas-academic --live
 npx elecon preview ./examples/03-interactive-write --live

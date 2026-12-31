@@ -14,10 +14,12 @@
     "summary": "node scripts/manifest-summary.mjs",
     "sign": "node scripts/sign-package.mjs",
     "test": "node scripts/run-tests.mjs",
-    "test:examples": "node scripts/run-tests.mjs --root examples"
+    "test:examples": "node scripts/run-tests.mjs --root examples",
+    "doctor": "elecon doctor school-scripts examples",
+    "verify": "elecon verify school-scripts examples"
   },
   "devDependencies": {
-    "@elecon/cli": "^1.0.0-alpha.3",
-    "@elecon/sdk": "^1.0.0-alpha.3"
+    "@elecon/cli": "^1.0.0-beta.1",
+    "@elecon/sdk": "^1.0.0-beta.1"
   }
 }

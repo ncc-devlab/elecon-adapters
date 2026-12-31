@@ -15,7 +15,7 @@ description: >-
 npm run check
 node scripts/manifest-summary.mjs
 ```
-（当 `@elecon/cli >= 1.0.0-alpha.4` 时补充运行 `npx elecon doctor school-scripts --json` 与 `npx elecon verify school-scripts --json`。）
+补充运行 `npx elecon doctor school-scripts --json` 与 `npx elecon verify school-scripts --json`。
 
 ## 2. 逐项人工重点核查
 

@@ -1,5 +1,4 @@
 // Shared v1.0 contract validation helper for `examples/` tests.
-// Compatible with both `@elecon/cli@1.0.0-alpha.3` and `>= 1.0.0-alpha.4`.
 import assert from "node:assert/strict";
 import { loadContract } from "@elecon/cli";
 import { assertSerializableOutput } from "@elecon/sdk/testing";

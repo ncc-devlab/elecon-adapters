@@ -3,7 +3,6 @@
  * Generates a Markdown Manifest & Permission Summary table for all adapters
  * under `school-scripts/` (used locally for review and written to
  * `$GITHUB_STEP_SUMMARY` in zero-secret PR CI).
- * Works seamlessly on both `@elecon/cli@1.0.0-alpha.3` and `>= 1.0.0-alpha.4`.
  */
 import { appendFileSync, existsSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";

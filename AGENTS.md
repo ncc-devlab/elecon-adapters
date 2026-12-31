@@ -15,19 +15,17 @@
 本仓通过 npm 消费 `@elecon/sdk` 与 `@elecon/cli`（包含当前版本完整 v1.0 契约单一事实源，不要复制主仓源码）：
 
 ```bash
-npx elecon schema --list                         # 查全部 41 项能力读写属性、缓存策略与关联卡片
-npx elecon schema <capability> --example --json  # 查精确输入/输出 Schema 与合法示例（@elecon/cli >= 1.0.0-alpha.4）
+npx elecon schema --list                         # 查全部 40 项能力读写属性、缓存策略与关联卡片
+npx elecon schema <capability> --example --json  # 查精确输入/输出 Schema 与合法示例
 npx elecon sdk-ref --json                        # 查最新 SDK 构造器、elecon:html/net/crypto 与宿主错误码
 ```
-
-> 若当前环境仍为 `@elecon/cli@1.0.0-alpha.3`，可直接读取 `node_modules/@elecon/cli/assets/contract/` 与 `node_modules/@elecon/sdk/*.d.ts`。
 
 ## 3. 紧闭环验证与 SDK 升级同步流
 
 - **日常提交前闭环**：
   ```bash
   npm run check                      # 兼容全部版本：静态校验 + 离线单测 +（支持时）PII/QuickJS/确定性门禁
-  npx elecon verify school-scripts --json   # (@elecon/cli >= 1.0.0-alpha.4) 全门禁机读报告 + fixHint
+  npx elecon verify school-scripts --json   # 全门禁机读报告 + fixHint
   ```
 - **升级 `@elecon/sdk` / `@elecon/cli` 同步流程**（两包必须保持版本一致）：
   ```bash

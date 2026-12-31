@@ -25,14 +25,14 @@ npm ci
 npm run check          # 静态校验全部官方包与参考案例 + 运行全量离线单元测试
 npm run summary        # 生成 Manifest 与权限面审查表
 
-# 免真机一键在浏览器预览参考案例（@elecon/cli >= 1.0.0-alpha.5）
+# 免真机一键在浏览器预览参考案例
 npx elecon preview ./examples/01-portal-notices --live
 npx elecon preview ./examples/02-cas-academic --live
 npx elecon preview ./examples/03-interactive-write --live
 
-# 升级 @elecon/sdk 与 @elecon/cli（>= 1.0.0-alpha.4 启用全门禁与升级自检）
+# 升级 @elecon/sdk 与 @elecon/cli（全门禁与升级自检）
 npm install -D @elecon/sdk@latest @elecon/cli@latest
-npx elecon doctor school-scripts --since 1.0.0-alpha.3
+npx elecon doctor school-scripts --since <旧版本>
 npx elecon verify school-scripts --json
 
 # 使用通用签名脚本构建官方签名包（外部 PR CI 不持有私钥；密钥不存在时 fail-closed）

@@ -24,7 +24,7 @@ description: >-
 ## 步骤 3 · 单命令闭环验证
 
 ```bash
-npx elecon verify ./school-scripts/<school> --json   # (@elecon/cli >= 1.0.0-alpha.4)
+npx elecon verify ./school-scripts/<school> --json
 npx elecon preview ./school-scripts/<school> --fixture <routes.json>  # 本机浏览器实时预览校验
 npm run check                                         # 全仓门禁
 ```
