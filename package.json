@@ -1,6 +1,7 @@
 {
   "name": "elecon-adapters",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "Official open-source Elecon school adapter packages (elecon-script/1), consuming @elecon/sdk + @elecon/cli.",

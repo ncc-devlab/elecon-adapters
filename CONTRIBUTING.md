@@ -56,3 +56,4 @@ npm run check
 
 - 外部 PR 的 CI 运行在**零 Secret 只读环境**，仅执行校验、离线单测并输出 Manifest 权限摘要，绝不接触任何签名私钥。
 - 请勿提交私钥（`*.pem`）或已签名产物（`signed/`）；维护者完成代码与权限边界审查合入主干后，再在受保护发布环境中签发 `.eleconpkg` 并同步更新 `elecon.app` 签名目录。
+- **贡献许可**：提交至本仓的新贡献默认按根目录 MIT License 授权；修改自带 `LICENSE` 的目录（如 `school-scripts/xidian/` 的 MPL-2.0）时沿用该目录既有协议。

@@ -43,3 +43,9 @@ npm run sign -- --target xidian --key <path/to/official-packages.pem> --sync-cli
 ```
 
 AI Agent 协作规则见 [AGENTS.md](./AGENTS.md) 与 `.agents/skills/`，人类贡献者最短路径见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
+
+## 开源协议与品牌说明
+
+- 本仓库默认以 **MIT License**（见根目录 [LICENSE](./LICENSE)）开源，覆盖仓库工具脚本、`examples/` 参考案例、`.agents/skills/` 以及未单独声明子目录协议的学校适配器（如 `fudan`、`thu`、`xjt`、`helloworld` 及后续新增官方适配器）。
+- **单包协议例外**：`school-scripts/xidian/` 保留既有 **MPL-2.0** 协议与上游致谢声明（详见 [school-scripts/xidian/LICENSE](./school-scripts/xidian/LICENSE) 与 [DISTRIBUTION.md](./school-scripts/xidian/DISTRIBUTION.md)）。
+- **品牌保留**：`Elecon` 名称、Logo 及 `elecon.app` 官方标识不在代码开源许可授权范围内。
