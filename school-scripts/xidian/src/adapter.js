@@ -74,7 +74,7 @@ export function createXidianAdapter(role, extra = {}) {
 
   return defineAdapter({
     id: `school-xidian-${role}`,
-    version: "1.0.0",
+    version: "1.0.1",
     schoolId: `xidian_${role}`,
     name: isUg ? "西安电子科技大学（本科生）" : "西安电子科技大学（研究生）",
     school: {

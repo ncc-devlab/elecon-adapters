@@ -25,7 +25,8 @@ const packageNames =
   targets.length > 0
     ? targets
     : readdirSync(packagesRoot, { withFileTypes: true })
-        .filter((e) => e.isDirectory() && !e.name.startsWith(".") && !e.name.startsWith("_"))
+        .filter((e) => e.isDirectory() && !e.name.startsWith(".") &&
+          (!e.name.startsWith("_") || e.name === "_shared"))
         .map((e) => e.name)
         .sort();
 

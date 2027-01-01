@@ -1,45 +1,45 @@
 import assert from "node:assert/strict";
-import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { loadPackage, validatorFor } from "../../test-support.mjs";
+import { createAdapterHarness } from "@elecon/sdk/testing";
+import { validatorFor } from "../../test-support.mjs";
+import undergraduate from "../src/undergraduate.js";
 
-const { capabilities } = await loadPackage(
-  fileURLToPath(new URL("../src/index.js", import.meta.url)),
-);
-const validate = validatorFor("notice.list");
-const validateDetail = validatorFor("notice.detail");
 const PAGE = "https://dean.xjtu.edu.cn/";
+const ARTICLE = PAGE + "info/1093/90001.htm";
 
-function serve(t, body, status = 200) {
-  const original = globalThis.fetch;
-  t.after(() => {
-    globalThis.fetch = original;
+function serve(body, status = 200, url = PAGE) {
+  let count = 0;
+  const harness = createAdapterHarness(undergraduate, {
+    // Invalid requests exercise the script's own parameter checks.
+    validatorFor: name => name.startsWith("params.") ? undefined : validatorFor(name),
+    defaults: {
+      allowedCredentials: [],
+      fetch(target, init) {
+        count++;
+        assert.notEqual(body, undefined, "unexpected_network");
+        assert.equal(target, url);
+        assert.equal(init.redirect, "manual");
+        assert.equal(init.headers?.Cookie, undefined);
+        return { body, status };
+      },
+    },
   });
-  let calls = 0;
-  globalThis.fetch = async (url, options) => {
-    calls += 1;
-    assert.equal(url, PAGE);
-    assert.deepEqual(options, { redirect: "manual" });
-    return new Response(body, { status });
+  return {
+    calls: () => count,
+    list: async (params = {}) => (await harness.invoke("notice.list", params)).result,
+    detail: async params => (await harness.invoke("notice.detail", params)).result,
   };
-  return () => calls;
 }
 
-function assertResult(result) {
-  assert.equal(validate(result), true, JSON.stringify(validate.errors));
-}
-
-test("xjt: emits only notices from the 通知公告 section", async (t) => {
-  const calls = serve(
-    t,
+test("xjt: emits only notices from the 通知公告 section", async () => {
+  const h = serve(
     `<div class="tz"><h2>教学资源</h2><ul><li><a href="info/1000/90000.htm">Other</a></li></ul></div>
      <div class="tz"><h2>通知公告</h2><ul>
        <li><a href="info/1093/90001.htm" title="示例教学安排通知">截断标题</a><span>2026-06-12</span></li>
        <li><a href="/info/1093/90002.htm">示例课程调整 &amp; 说明</a></li>
      </ul></div>`,
   );
-  const result = await capabilities["notice.list"]({}, {});
-  assertResult(result);
+  const result = await h.list();
   assert.deepEqual(result.items, [
     {
       id: "90001",
@@ -57,12 +57,11 @@ test("xjt: emits only notices from the 通知公告 section", async (t) => {
       source: "教务处",
     },
   ]);
-  assert.equal(calls(), 1);
+  assert.equal(h.calls(), 1);
 });
 
-test("xjt: unsafe links, duplicates and invalid dates are not emitted", async (t) => {
-  serve(
-    t,
+test("xjt: unsafe links, duplicates and invalid dates are not emitted", async () => {
+  const h = serve(
     `<div class="tz"><h2>通知公告</h2><ul>
        <li><a href="/info/1093/90003.htm">Example</a><span>2026.02.30</span></li>
        <li><a href="/info/1093/90003.htm#again">Duplicate</a></li>
@@ -72,16 +71,15 @@ test("xjt: unsafe links, duplicates and invalid dates are not emitted", async (t
        <li><a href="index/list.htm">Navigation</a></li>
      </ul></div>`,
   );
-  const result = await capabilities["notice.list"]({}, {});
-  assertResult(result);
+  const result = await h.list();
   assert.equal(result.items.length, 1);
   assert.equal(result.items[0].id, "90003");
   assert.equal(Object.hasOwn(result.items[0], "publishedAt"), false);
 });
 
-test("xjt: recognized empty list is valid", async (t) => {
-  serve(t, '<div class="tz"><h2>通知公告</h2><ul></ul></div>');
-  assert.deepEqual(await capabilities["notice.list"]({}, {}), { items: [] });
+test("xjt: recognized empty list is valid", async () => {
+  const h = serve('<div class="tz"><h2>通知公告</h2><ul></ul></div>');
+  assert.deepEqual(await h.list(), { items: [] });
 });
 
 for (const [name, body, status, error] of [
@@ -91,33 +89,27 @@ for (const [name, body, status, error] of [
   ["alternate challenge", '<script>fetch("/dynamic_challenge")</script>', 200, "notice_challenge_required"],
   ["changed page", "<html>maintenance</html>", 200, "notice_page_changed"],
 ]) {
-  test(`xjt: ${name} fails without retries`, async (t) => {
-    serve(t, body, status);
-    await assert.rejects(capabilities["notice.list"]({}, {}), { message: error });
+  test(`xjt: ${name} fails without retries`, async () => {
+    const h = serve(body, status);
+    await assert.rejects(h.list(), { message: error });
+    assert.equal(h.calls(), 1);
   });
 }
 
-test("xjt: invalid page and size fail before networking", async (t) => {
-  const original = globalThis.fetch;
-  t.after(() => {
-    globalThis.fetch = original;
-  });
-  globalThis.fetch = async () => {
-    throw new Error("unexpected_network");
-  };
+test("xjt: invalid page and size fail before networking", async () => {
+  const h = serve();
   for (const params of [{ page: 2 }, { size: 0 }, { size: 1.5 }]) {
-    await assert.rejects(capabilities["notice.list"]({}, params), /notice_(pagination_unsupported|size_invalid)/);
+    await assert.rejects(h.list(params), /notice_(pagination_unsupported|size_invalid)/);
   }
 });
 
-test("xjt: content.jsp links keep id and same-origin URL", async (t) => {
-  serve(
-    t,
+test("xjt: content.jsp links keep id and same-origin URL", async () => {
+  const h = serve(
     `<div class="tz"><h2>通知公告</h2><ul>
        <li><a href="content.jsp?urltype=news.NewsContentUrl&wbtreeid=1101&wbnewsid=90006" title="教材通知">教材通知</a><span>2026-06-14</span></li>
      </ul></div>`,
   );
-  assert.deepEqual(await capabilities["notice.list"]({}, {}), {
+  assert.deepEqual(await h.list(), {
     items: [
       {
         id: "90006",
@@ -131,23 +123,8 @@ test("xjt: content.jsp links keep id and same-origin URL", async (t) => {
   });
 });
 
-const ARTICLE = "https://dean.xjtu.edu.cn/info/1093/90001.htm";
-
-function serveDetail(t, body, status = 200) {
-  const original = globalThis.fetch;
-  t.after(() => {
-    globalThis.fetch = original;
-  });
-  globalThis.fetch = async (url, options) => {
-    assert.equal(url, ARTICLE);
-    assert.deepEqual(options, { redirect: "manual" });
-    return new Response(body, { status });
-  };
-}
-
-test("xjt: notice.detail extracts plain text and attachment links", async (t) => {
-  serveDetail(
-    t,
+test("xjt: notice.detail extracts plain text and attachment links", async () => {
+  const h = serve(
     `<div class="art-main">
        <div class="art-tit cont-tit"><h3>示例教学安排通知</h3><p><span>发布日期: 2026-06-12</span></p></div>
        <div id="vsb_content"><html><body><div class="v_news_content">
@@ -162,9 +139,9 @@ test("xjt: notice.detail extracts plain text and attachment links", async (t) =>
          <li><a href="/system/_content/download.jsp?urltype=news.DownloadAttachUrl&owner=1&wbfileid=2">重复附件</a></li>
        </ul>
      </div>`,
+    200, ARTICLE,
   );
-  const result = await capabilities["notice.detail"]({}, { id: "90001", url: ARTICLE });
-  assert.equal(validateDetail(result), true, JSON.stringify(validateDetail.errors));
+  const result = await h.detail({ id: "90001", url: ARTICLE });
   assert.equal(result.id, "90001");
   assert.equal(result.title, "示例教学安排通知");
   assert.match(result.content, /第一段 & 说明/);
@@ -178,21 +155,15 @@ test("xjt: notice.detail extracts plain text and attachment links", async (t) =>
   ]);
 });
 
-test("xjt: notice.detail rejects invalid id, cross-origin url and missing article", async (t) => {
-  const original = globalThis.fetch;
-  t.after(() => {
-    globalThis.fetch = original;
-  });
-  globalThis.fetch = async () => {
-    throw new Error("unexpected_network");
-  };
-  await assert.rejects(capabilities["notice.detail"]({}, { id: " " }), { message: "notice_invalid_id" });
+test("xjt: notice.detail rejects invalid id, cross-origin url and missing article", async () => {
+  const h = serve();
+  await assert.rejects(h.detail({ id: " " }), { message: "notice_invalid_id" });
   await assert.rejects(
-    capabilities["notice.detail"]({}, { id: "90001", url: "https://example.com/info/1093/90001.htm" }),
+    h.detail({ id: "90001", url: "https://example.com/info/1093/90001.htm" }),
     { message: "notice_invalid_url" },
   );
   await assert.rejects(
-    capabilities["notice.detail"]({}, { id: "90002", url: ARTICLE }),
+    h.detail({ id: "90002", url: ARTICLE }),
     { message: "notice_invalid_url" },
   );
 });
@@ -203,8 +174,35 @@ for (const [name, body, status, error] of [
   ["detail challenge", '<script>var challengeId = "synthetic";</script>', 200, "notice_challenge_required"],
   ["detail changed page", "<html>maintenance</html>", 200, "notice_layout_changed"],
 ]) {
-  test(`xjt: ${name} fails without retries`, async (t) => {
-    serveDetail(t, body, status);
-    await assert.rejects(capabilities["notice.detail"]({}, { id: "90001", url: ARTICLE }), { message: error });
+  test(`xjt: ${name} fails without retries`, async () => {
+    const h = serve(body, status, ARTICLE);
+    await assert.rejects(h.detail({ id: "90001", url: ARTICLE }), { message: error });
+    assert.equal(h.calls(), 1);
   });
 }
+
+test("xjt: both dean homepage columns are read, with no guessed year for month-day labels", async () => {
+  const h = serve(`<div class="tz"><h2>通知公告</h2>
+    <ul><li><a href="/info/1093/90001.htm">甲</a><span>12-31</span></li></ul>
+    <ul><li><a href="/info/1093/90002.htm">乙</a><span>01-01</span></li>
+        <li><a href="/info/1093/90001.htm">重复</a></li></ul>
+  </div>`);
+  const result = await h.list();
+  assert.deepEqual(result.items.map((item) => item.id), ["90001", "90002"]);
+  assert.ok(result.items.every((item) => !Object.hasOwn(item, "publishedAt")));
+});
+
+test("xjt: a small requested page advances inside the dean homepage", async () => {
+  const h = serve(`<div class="tz"><h2>通知公告</h2>
+    <ul><li><a href="/info/1093/90001.htm">甲</a></li><li><a href="/info/1093/90002.htm">乙</a></li></ul>
+    <ul><li><a href="/info/1093/90003.htm">丙</a></li></ul>
+  </div>`);
+  for (const page of [1, 2]) {
+    const result = await h.list({ page, size: 2 });
+    assert.deepEqual(result.items.map((item) => item.id), page === 1 ? ["90001", "90002"] : ["90003"]);
+    assert.equal(result.hasNext, page === 1);
+    assert.equal(result.page, page);
+    assert.equal(result.size, 2);
+  }
+  assert.equal(h.calls(), 2);
+});

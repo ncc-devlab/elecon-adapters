@@ -81,6 +81,24 @@ for (const role of ["undergraduate", "postgraduate"]) {
   });
 }
 
+test("YJSPT accepts a compact semester only after successful verification", async () => {
+  for (const [code, xnxqdm, expected] of [["0", "20262", "2026-2027-2"], ["0", "20263"], ["1", "20262"]]) {
+    const h = harness({ system: "yjspt" });
+    const fetch = h.ctx.fetch;
+    h.ctx.fetch = (url, init) => url.endsWith("/getUserInfo.do")
+      ? response(url, { code, data: { xnxqdm } })
+      : fetch(url, init);
+    const login = createLogin("postgraduate")(h.ctx);
+    if (expected) {
+      await login;
+      assert.equal(JSON.parse(h.records.get("yjspt")).data.currentTerm, expected);
+    } else {
+      await assert.rejects(login, { code: "source_response_invalid" });
+      assert.equal(h.records.has("yjspt"), false);
+    }
+  }
+});
+
 test("business failure preserves verified SSO but cannot restore an unbound previous account", async () => {
   const h = harness({ badProbe: true });
   const old = JSON.stringify({

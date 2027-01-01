@@ -1,20 +1,37 @@
-# 清华大学 THU Info 公开公告（`school-thu`）
+# 清华大学适配器
 
-状态：**官方适配器包（合成离线验证与匿名公开接口核对通过；发布前需复核真实公开接口与签名签发）。** 包 ID 为 `school-thu`，`schoolId` 为 `thu`。
+| 学段 | 包 ID | schoolId | 版本 |
+|---|---|---|---|
+| 本科生 | `school-thu` | `thu` | `1.2.0` |
+| 研究生 | `school-thu-postgraduate` | `thu_postgraduate` | `1.0.0` |
 
-| 项目 | 范围 |
+两个包分别选择本科或研究生教务接口。安装时请核对学段、浏览器权限和网络范围。**教务查询仅通过合成数据验证，尚未完成校方账号联调。**
+
+## 授权和数据范围
+
+1. 在教务账号页发起登录。浏览器打开学校的 `https://webvpn.tsinghua.edu.cn` 页面，允许学校的 `https://oauth.tsinghua.edu.cn` 与 `https://id.tsinghua.edu.cn` 处理身份认证。用户在校方网页完成全部认证步骤。
+2. 在校方页面打开网络学堂和教务系统。需要夏季课表时还需在选课系统完成验证。确认可用后点击“已完成登录”。适配器核对网络学堂的学期数据。若教务应用仍要求单独授权，需在校方网页完成。
+3. `account.session` 维护当前学段的教务登录状态。教务只读请求仅发往校方 WebVPN 的固定 HTTPS 路径，使用当前学校身份下的授权。包不实现 VPN 协议，不收集密码。THU Info 公告独立访问 `https://app.cs.tsinghua.edu.cn`，无需账号。
+
+## 只读能力
+
+| 能力 | 行为和限制 |
 |---|---|
-| 能力 | `notice.list`、`notice.detail`，输出 `elecon.notice.list@1.0` / `elecon.notice.detail@1.0` |
-| 来源 | `https://app.cs.tsinghua.edu.cn/api/announce?page=<n>&version=0.0.0`（THU Info App 公开公告） |
-| 网络 | 仅 `https://app.cs.tsinghua.edu.cn`；不跟随重定向，不登录、不读写凭据 |
-| 列表参数 | `page` 正整数；`size` 1–100；`category` 省略或 `admin` 则返回公告，其他分类返回空 |
-| 详情参数 | `id` 必填；按有界分页（最多 8 页）查找 id 并返回标题/正文 |
-| 错误 | HTTP/重定向失败、非数组/非 JSON 页面结构变化、缺失文章、非法参数均显式报错 |
+| `term.list` | 读取网络学堂的当前及后续学期。仅在 `includePast: true` 时从成绩单补充历史学期，保留学期来源标识 |
+| `calendar.academic` | 教学起点对齐周一，工作日回到本周一，周末移至下周一。末尾不足一周仍算一周。按北京时间计周，学期外省略 `currentWeek` |
+| `schedule.week` | 读取当前或后续学期课表。常规主课表按三周一批读取，最多 12 批。按日期、课程名、地点、分类去重，合并间隔不超过 15 分钟的连续课程，保留非标准时刻。支持整学期本地切周。省略周次时在学期范围内取当前周，学期外显示最近的一周 |
+| `grades.list` | 按学期筛选成绩单，本科默认第一学位，研究生按对应列读取。保留源站绩点和字面量零分，空成绩按未发布处理，不推算绩点或课程性质 |
+| `notice.list` | THU Info 客户端的公开公告，使用未指定客户端版本时的 `version=0.0.0`。分类为 `admin`，包含可用正文和 UTC 时间。缺省按源站翻页，额外读取下一页确认 `hasNext`。指定 `size`（1–100）时按 ID 去重后重新分页，最多读取 8 个源站页面 |
+| `notice.detail` | 根据列表 `id` 查找标题和纯文本正文，最多搜索 8 页，忽略外部传入的 `url` |
 
-来源是 THU Info 客户端公开公告接口，**不是**教务处/信息门户新闻。信息门户新闻、校历、成绩、课表、
-校园卡、图书馆等接口位于清华 WebVPN/统一身份之后，见
-`elecon-adapters-tests/thu/docs/interface-inventory.md`，本包不声明这些能力。
+### 课表来源
 
-测试使用合成 JSON，不请求学校网站。2026-12-22 匿名探测确认公开接口分页返回 5/4/0 条（见
-`elecon-adapters-tests/thu/docs/evidence/`）。发布前仍需维护者、许可确认、真实公开接口复核与离线
-宿主导入验证。
+- 本科生可在脚本设置的“二级课表学期”填写当前学期代码，例如 `2026-2027-1`。二级课表接口不接受学期参数，只有配置、所选学期和校方当前学期三者一致时才合并。留空时只读取主课表。
+- 夏季学期（代码以 `-3` 结尾）按学段从选课系统读取一级课表。遇到校方要求额外验证时会提示在网页内完成。
+- 二级课表和夏季课表只解析 `setInitValue` 中的字面量、课程表格位置和周次。个人日历不导入。未找到可靠的个人考试分类规则，未声明独立的考试能力。
+
+## 参考与验证
+
+行为参考 THU Info 的 `packages/thu-info-lib/src/` 下的 `lib/app.ts`、`lib/basics.ts`、`lib/basics.test.ts`、`lib/schedule.ts`、`lib/cr.ts`、`models/schedule/calendar.ts`、`models/schedule/schedule.ts`、`constants/strings.ts`。主课表回调仅解析固定的 `m([...])` JSON 参数，不执行网页脚本。待实测的重点包括学校服务的授权跳转、学期日期格式（现为 `YYYY-MM-DD`）、课表外层格式、选课系统和二级课表的页面结构与成绩单列序。
+
+在仓库根目录执行 `npm test -- thu` 和 `npx elecon verify school-scripts/thu --json`。测试使用 SDK 模拟网络和合成数据，覆盖日期边界、分页、账号验证、教务请求、数据契约和异常处理。

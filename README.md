@@ -9,10 +9,27 @@
 | 路径 | Package ID | 说明 |
 |---|---|---|
 | `school-scripts/xidian/` | `school-xidian-undergraduate` / `school-xidian-postgraduate` | 西安电子科技大学本/研官方基础包（教务、课表、成绩、考试、空教室、通知、一卡通、图书馆、水电空调、黄页、教师检索；MPL-2.0） |
-| `school-scripts/fudan/` | `school-fudan` | 复旦大学本科生院公开通知 |
-| `school-scripts/xjt/` | `school-xjtu` | 西安交通大学教务处公开通知（列表 + 详情） |
-| `school-scripts/thu/` | `school-thu` | 清华大学 THU Info 公开公告（列表 + 详情） |
+| [`school-scripts/fudan/`](school-scripts/fudan/) | `school-fudan` / `school-fudan-postgraduate` | 复旦大学本研公开通知与成绩，本科学期、校历、课表和考试 |
+| [`school-scripts/xjt/`](school-scripts/xjt/) | `school-xjtu` / `school-xjtu-postgraduate` | 西安交通大学本研公开通知、学期、课表和成绩，本科校历与考试 |
+| [`school-scripts/thu/`](school-scripts/thu/) | `school-thu` / `school-thu-postgraduate` | 清华大学本研学期、校历、课表、成绩和 THU Info 公开公告 |
 | `school-scripts/helloworld/` | `example-hello` | 离线合成示例包（不进入官方目录） |
+
+### 复旦、西交和清华的教务接入范围
+
+以下是源码声明的能力。教务部分使用参考项目和合成数据开发，尚未用校方账号实测。选择对应学段安装，各学段的 `schoolId` 独立。六个包均支持免登录的通知列表和详情。
+
+| 学校与学段 | 学期 | 校历 | 课表 | 成绩 | 考试 |
+|---|---|---|---|---|---|
+| 复旦本科 | 有 | 有 | 周课表 | 全部或指定学期 | 有 |
+| 复旦研究生 | — | — | 仅离线解析 | 全部 | — |
+| 西交本科 | 有 | 有 | 周课表 | 按学期 | 有 |
+| 西交研究生 | 有 | — | 指定周次，或配置学期与开学日 | 全部 | — |
+| 清华本科 | 有 | 有 | 主课表、可选二级课表、夏季选课课表 | 按学期 | — |
+| 清华研究生 | 有 | 有 | 主课表、夏季选课课表 | 按学期 | — |
+
+查询个人数据时，在校方网页完成授权并点击“已完成登录”。[共用的账号模块](school-scripts/_shared/academic.js)只向该业务站点发起核验和读取请求，后台查询不会打开登录页。复旦本科的教务与成绩需分别授权。各校的入口、设置和限制见上表对应的项目文档。
+
+运行 `npm test -- _shared fudan xjt thu` 可执行三校离线用例，`npm run summary` 可核对各包权限和网络范围。
 
 ## 模拟靶场与 3 套参考案例（`examples/`）
 

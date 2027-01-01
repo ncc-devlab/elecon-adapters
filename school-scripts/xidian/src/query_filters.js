@@ -1,6 +1,6 @@
 /*! Copyright 2026 elecon contributors. SPDX-License-Identifier: MPL-2.0 */
 // ADR-082: school-owned input names, never host instructions or raw querySetting.
-import { dateOnly } from "./normalize.js";
+import { academicTerm, dateOnly } from "./normalize.js";
 import { serviceError } from "./service_session.js";
 
 export const classroomFilterIds = [
@@ -46,10 +46,7 @@ export function validateQueryFilters(target, value = {}) {
           invalid();
         }
       }
-      if (key === "term") {
-        const parts = /^(\d{4})-(\d{4})-([12])$/.exec(item);
-        if (!parts || Number(parts[2]) !== Number(parts[1]) + 1) invalid();
-      }
+      if (key === "term" && academicTerm(item) !== item) invalid();
     }
   }
   return value;

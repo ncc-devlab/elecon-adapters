@@ -1,99 +1,131 @@
-const BASE = "https://app.cs.tsinghua.edu.cn";
-const ANNOUNCE = `${BASE}/api/announce`;
-const MAX_DETAIL_PAGES = 8;
+import { errors } from "@elecon/sdk";
+
+const ANNOUNCE = "https://app.cs.tsinghua.edu.cn/api/announce";
+const MAX_PAGES = 8;
+const NOTICE_ID = /^[A-Za-z0-9._-]{1,128}$/;
 
 export const capabilities = {
-  async "notice.list"(_ctx, params = {}) {
-    validateListParams(params);
-    const page = params.page ?? 1;
-    const size = params.size ?? 100;
-    if (params.category && params.category !== "admin") return { items: [] };
-    const raw = await fetchPage(page);
-    const items = [];
-    const seen = new Set();
-    for (const entry of raw) {
-      const item = noticeItem(entry);
-      if (!item || seen.has(item.id)) continue;
-      seen.add(item.id);
-      items.push(item);
-      if (items.length >= size) break;
+  async "notice.list"(ctx, params = {}) {
+    const { page = 1, size, category } = params;
+    if (!Number.isSafeInteger(page) || page < 1 || page === Number.MAX_SAFE_INTEGER) {
+      throw errors.invalidInput("notice_page_invalid");
     }
-    return { page, size, sourceSystem: "thu-info-app", items };
+    if (size !== undefined && (!Number.isInteger(size) || size < 1 || size > 100)) {
+      throw errors.invalidInput("notice_size_invalid");
+    }
+    if (category !== undefined && !["admin", "academic", "event", "unknown"].includes(category)) {
+      throw errors.invalidInput("notice_category_invalid");
+    }
+    const result = { page, sourceSystem: "thu-info-app", items: [], hasNext: false };
+    if (category && category !== "admin") return result;
+
+    // THU Info accepts page but no size. Without a requested size, retain the
+    // source page boundaries. Look ahead for a distinct item, never infer a
+    // next page from a full batch alone.
+    if (size === undefined) {
+      const seen = new Set();
+      result.items = await fetchPage(ctx, page, seen);
+      if (result.items.length) result.hasNext = (await fetchPage(ctx, page + 1, seen)).length > 0;
+      return result;
+    }
+
+    result.size = size;
+    const offset = (page - 1) * size;
+    if (!Number.isSafeInteger(offset)) throw errors.invalidInput("notice_page_invalid");
+    let index = 0;
+    for await (const item of announcements(ctx)) {
+      if (index++ < offset) continue;
+      if (result.items.length === size) {
+        result.hasNext = true;
+        break;
+      }
+      result.items.push(item);
+    }
+    return result;
   },
 
-  async "notice.detail"(_ctx, params = {}) {
-    if (typeof params.id !== "string" || !/^[A-Za-z0-9._-]{1,128}$/.test(params.id.trim())) {
-      throw new Error("notice_invalid_id");
+  async "notice.detail"(ctx, params = {}) {
+    const id = typeof params.id === "string" ? params.id.trim() : "";
+    if (!NOTICE_ID.test(id)) throw errors.invalidInput("notice_invalid_id");
+    for await (const item of announcements(ctx)) {
+      if (item.id !== id) continue;
+      const detail = { id, title: item.title };
+      if (item.content) detail.content = item.content;
+      return detail;
     }
-    const id = params.id.trim();
-    for (let page = 1; page <= MAX_DETAIL_PAGES; page++) {
-      const raw = await fetchPage(page);
-      if (!raw.length) break;
-      const found = raw.find((entry) => entry && typeof entry === "object" && String(entry.id) === id);
-      if (found) return detailItem(found, id);
-    }
-    throw new Error("notice_missing");
+    throw errors.invalidResponse("notice_missing");
   },
 };
 
-function validateListParams(params) {
-  if (params.page !== undefined && (!Number.isInteger(params.page) || params.page < 1)) {
-    throw new Error("notice_page_invalid");
+async function* announcements(ctx) {
+  const seen = new Set();
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const items = await fetchPage(ctx, page, seen);
+    if (!items.length) return;
+    yield* items;
   }
-  if (
-    params.size !== undefined &&
-    (!Number.isInteger(params.size) || params.size < 1 || params.size > 100)
-  ) {
-    throw new Error("notice_size_invalid");
-  }
+  throw errors.invalidResponse("notice_pagination_limit");
 }
 
-async function fetchPage(page) {
-  const url = `${ANNOUNCE}?page=${page}&version=0.0.0`;
-  const response = await fetch(url, { redirect: "manual" });
-  if (!response.ok) throw new Error("notice_http_failed");
+async function fetchPage(ctx, page, seen) {
+  // Use THU Info's default version when no THU Info client version is known.
+  const response = await ctx.fetch(`${ANNOUNCE}?page=${page}&version=0.0.0`, { redirect: "manual" });
+  if (response.status >= 300 && response.status < 400) throw errors.networkDenied("notice_redirect");
+  if (!response.ok) {
+    const retry = Number(response.headers.get("retry-after"));
+    throw errors.unavailable({
+      reason: "notice_http_failed",
+      retryAfter: Number.isInteger(retry) && retry >= 1 && retry <= 86400 ? retry : undefined,
+    });
+  }
+  // Read outside the parser so host cancellation and network errors propagate.
+  const body = await response.text();
   let data;
   try {
-    data = await response.json();
+    data = JSON.parse(body);
   } catch {
-    throw new Error("notice_page_changed");
+    if (/系统维护中|安全校验中|under maintenance/i.test(body)) {
+      throw errors.unavailable({ reason: "notice_maintenance" });
+    }
+    throw errors.invalidResponse("notice_page_changed");
   }
-  if (!Array.isArray(data)) throw new Error("notice_page_changed");
-  return data;
+  if (!Array.isArray(data)) throw errors.invalidResponse("notice_page_changed");
+  const items = [];
+  for (const entry of data) {
+    const item = noticeItem(entry);
+    if (!item || seen.has(item.id)) continue;
+    seen.add(item.id);
+    items.push(item);
+  }
+  if (data.length && !items.length) throw errors.invalidResponse("notice_invalid_or_repeated_page");
+  return items;
 }
 
 function noticeItem(entry) {
-  if (!entry || typeof entry !== "object") return undefined;
-  const id = entry.id == null ? "" : String(entry.id).trim();
-  const title = plain(entry.title);
-  if (!/^[A-Za-z0-9._-]{1,128}$/.test(id) || !title) return undefined;
-  const item = { id, title, category: "admin", source: "清华大学信息化" };
+  if (!entry || typeof entry.title !== "string") return undefined;
+  if (typeof entry.id !== "string" && !Number.isSafeInteger(entry.id)) return undefined;
+  const id = String(entry.id).trim();
+  const title = entry.title.replace(/\s+/g, " ").trim();
+  if (!NOTICE_ID.test(id) || !title) return undefined;
+  const item = { id, title, category: "admin", source: "THU Info" };
   const publishedAt = dateTime(entry.createdTime);
   if (publishedAt) item.publishedAt = publishedAt;
+  if (typeof entry.content === "string" && entry.content.trim()) {
+    item.content = entry.content.replace(/\r\n?/g, "\n").trim();
+  }
   return item;
 }
 
-function detailItem(entry, id) {
-  const title = plain(entry.title);
-  if (!title) throw new Error("notice_layout_changed");
-  const content = plain(entry.content);
-  const result = { id, title };
-  if (content) result.content = content;
-  return result;
-}
-
-function plain(value) {
-  return value == null ? "" : String(value).replace(/\s+/g, " ").trim();
-}
-
-// THU Info API timestamps are Asia/Shanghai wall time without an offset.
+// Offsetless values are Asia/Shanghai wall times. Never let Date normalize an
+// impossible calendar day into the following month.
 function dateTime(value) {
-  const raw = typeof value === "string" ? value.trim() : "";
-  const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)(?:\.(\d+))?$/.exec(raw);
+  if (typeof value !== "string") return undefined;
+  const match = /^(\d{4}-\d{2}-\d{2})[ T]([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:\.(\d+))?)?(Z|[+-]\d{2}:\d{2})?$/.exec(value.trim());
   if (!match) return undefined;
-  const millis = (match[3] || "").padEnd(3, "0").slice(0, 3);
-  const parsed = new Date(
-    `${match[1]}T${match[2]}${match[3] ? `.${millis}` : ""}+08:00`,
-  );
+  const [, day, hour, minute, second = "00", fraction = "", offset = "+08:00"] = match;
+  const date = new Date(`${day}T00:00:00Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day) return undefined;
+  const millis = fraction.padEnd(3, "0").slice(0, 3);
+  const parsed = new Date(`${day}T${hour}:${minute}:${second}.${millis}${offset}`);
   return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : undefined;
 }

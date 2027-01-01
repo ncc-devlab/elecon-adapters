@@ -12,6 +12,7 @@ import {
   verifyIdsWithClient,
 } from "./ids_verification.js";
 import { IDS_ACCOUNT_DISABLED, IDS_PASSWORD_REJECTED } from "./login_fields.js";
+import { academicTerm } from "./normalize.js";
 import {
   createClient,
   isPrimaryLoginPage,
@@ -453,12 +454,12 @@ export async function establishAcademicSession(ctx, system, metadata, deadline) 
       throw failure("academic_response_invalid");
     throw error;
   }
-  const term = system === "ehall" ? result?.datas?.dqxnxq?.rows?.[0]?.DM : result?.data?.xnxqdm;
-  const match = typeof term === "string" && /^(\d{4})-(\d{4})-[12]$/.exec(term);
+  const term = system === "ehall"
+    ? academicTerm(result?.datas?.dqxnxq?.rows?.[0]?.DM)
+    : academicTerm(result?.data?.xnxqdm, true);
   if (
     String(result?.code) !== "0" ||
-    !match ||
-    Number(match[2]) !== Number(match[1]) + 1 ||
+    !term ||
     (system === "ehall" &&
       result.datas.dqxnxq.extParams?.code != null &&
       Number(result.datas.dqxnxq.extParams.code) !== 1) ||

@@ -1,6 +1,7 @@
 /*! Copyright 2026 elecon contributors. SPDX-License-Identifier: MPL-2.0
  * ADR-034/035: school-owned session flow; no Broker, opaque handles or native imports.
  */
+import { errors } from "@elecon/sdk";
 import { loadHtml } from "elecon:html";
 import {
   createHttpClient,
@@ -276,6 +277,9 @@ export async function createClient(
   async function json(response) {
     if (response.status === 401 || (response.status === 403 && !["ehall", "yjspt"].includes(service)))
       throw failure(`xidian_login_required_${service}`);
+    if (response.status >= 500 || response.status === 429) {
+      throw errors.unavailable({ reason: "xidian_service_unavailable" });
+    }
     if (!response.ok) throw new Error("xidian_http_failed");
     if (parseUrl(response.url).host === "ids.xidian.edu.cn") {
       if (isPrimaryLoginPage(response.url, await response.text()))
@@ -284,8 +288,9 @@ export async function createClient(
     }
     try {
       return await response.json();
-    } catch {
-      throw new Error("xidian_non_json_response");
+    } catch (error) {
+      if (errors.isHostError(error) || errors.isCancelled(error)) throw error;
+      throw errors.invalidResponse("xidian_non_json_response");
     }
   }
   return client;

@@ -55,11 +55,17 @@ npm test -- xidian
 | `library.loans` / `library.search` | 超星 CAS → 新 OPAC 借阅查询与公共 OPAC 检索；书目 ID 与借阅条码分离 | 不自动续借；不为每本书扇出封面请求 |
 | `energy.meters` / `energy.usage` / `climate.devices` / `climate.status` / `climate.command` | 本科宿舍水电、空调设备与状态；控制由用户显式按钮触发一次，脚本可在同次调用内有界只读回查 | 命令不预加载/不自动重发；空调仅声明 `xidian.climate/device`，绑定存普通 `storage` 数据集，状态缓存仅展示 |
 | `directory.phones` | 包内离线 JSON 资产（`assets/phone_directory.json` → `data/phone_directory.json`）按需读取，本地分类搜索，用户点击后 `tel:` | 不访问网络、不需要登录 |
-| `term.list` / `calendar.academic` | 返回源站明确提供的当前学期与校历；`calendar.academic` 以学校和北京时间计算当前教学周 | 未证实的历史学期/结束日期/假期不编造 |
+| `term.list` / `calendar.academic` | 返回当前学期与校历，按北京时间计算教学周。`includePast` 可从成绩记录中提取历史学期 | 不推算未知的学期结束日期或假期 |
 | `profile.me` | 返回源站确认的账号显示信息 | 姓名等仅来自已确认来源 |
 | `account.session` | 学校会话状态检查与显式登录入口 | 前台显式操作；无任意跨平台退出 |
 
 参数使用标准契约字段；查询类能力按需登录，缺少或失效会话时由同包登录流程完成验证后继续原查询，每个目标最多重登一次，取消、输入错误或业务解析错误不触发反复登录。Windows/Linux 可使用不需要网页的查询；可见浏览器桥仅 Android/iOS/macOS。
+
+### 研究生学期码
+
+研究生平台的 `getUserInfo.do` 可提供五位学期码，例如 `20251`。Elecon 将它与 `2025-2026-1` 视为同一学期，学期列表、成绩筛选、校历、课表、考试及共用空教室查询均使用完整学年标识。查询当前学期时，发给研究生平台的请求沿用源站提供的格式。手动选择学期时，按研究生平台的五位格式查询。共用的本科教务接口始终使用完整标识。
+
+运行 `npm test -- xidian` 可验证两种格式、历史成绩筛选、校历与各项查询。测试使用合成响应，覆盖门户跳转到学期查询后继续读取业务数据的流程。若学校返回无法识别的学期或日期，查询会报告响应无效，保留已有缓存。
 
 ## 构建与签名打包
 

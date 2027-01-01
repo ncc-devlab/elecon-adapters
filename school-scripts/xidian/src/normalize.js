@@ -4,6 +4,20 @@ export function text(value) {
   return value == null ? "" : String(value).trim();
 }
 
+// Traintime PDA semester_settings_page.dart uses YYYYS for postgraduates.
+// Keep the full academic year for host IDs, filtering and shared E-Hall reads.
+export function academicTerm(value, pg = false) {
+  if (typeof value !== "string" && !Number.isSafeInteger(value)) return null;
+  const raw = text(value);
+  const compact = pg && /^(\d{4})([12])$/.exec(raw);
+  if (compact && Number(compact[1]) < 9999) {
+    const nextYear = String(Number(compact[1]) + 1).padStart(4, "0");
+    return `${compact[1]}-${nextYear}-${compact[2]}`;
+  }
+  const full = /^(\d{4})-(\d{4})-[12]$/.exec(raw);
+  return full && Number(full[2]) === Number(full[1]) + 1 ? raw : null;
+}
+
 export function number(value, label = "number") {
   const raw = text(value);
   if (!raw || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)) throw new Error(`xidian_invalid_${label}`);

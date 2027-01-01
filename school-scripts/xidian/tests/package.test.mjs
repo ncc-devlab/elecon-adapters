@@ -37,7 +37,7 @@ test("xidian: undergraduate & postgraduate base packages compile deterministical
     const { desc, source } = verifyPackage(encoded);
     const manifest = desc.manifest;
 
-    assert.equal(manifest.version, "1.0.0");
+    assert.equal(manifest.version, "1.0.1");
     assert.equal(manifest.sdkVersion, 1);
     assert.equal(manifest.schoolId, `xidian_${role}`);
     assert.equal(manifest.id, `school-xidian-${role}`);

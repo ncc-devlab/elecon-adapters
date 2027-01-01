@@ -65,6 +65,20 @@ test("academic HTTP 403 without login evidence does not request authentication",
   }
 });
 
+test("YJSPT distinguishes maintenance, non-JSON responses and cancelled body reads", async () => {
+  const url = "https://yjspt.xidian.edu.cn/gsapp/sys/yjsemaphome/modules/pubWork/getUserInfo.do";
+  const read = async (result) => {
+    const ctx = context({ yjspt: session("yjspt") }, async () => result);
+    return (await createClient(ctx, "yjspt")).postForm(url);
+  };
+  await assert.rejects(read(response(url, { status: 503 })), { code: "source_unavailable" });
+  await assert.rejects(read(response(url, { body: "<html>unexpected</html>" })), { code: "source_response_invalid" });
+  const cancelled = Object.assign(new Error("cancelled"), { code: "script_cancelled", category: "engine" });
+  const result = response(url);
+  result.json = async () => { throw cancelled; };
+  await assert.rejects(read(result), (err) => err === cancelled);
+});
+
 test("denied redirect diagnostics identify only its scheme and host", async () => {
   const ctx = context({ ehall: session("ehall") }, async () =>
     response("https://ehall.xidian.edu.cn/", {

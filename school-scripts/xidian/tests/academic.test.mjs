@@ -2,7 +2,9 @@
 // Entirely synthetic responses; no school network or student data.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createAdapterHarness } from "@elecon/sdk/testing";
 import { validatorFor } from "../../test-support.mjs";
+import postgraduateAdapter from "../src/postgraduate.js";
 import {
   calendarAcademic,
   classroomAvailable,
@@ -168,6 +170,139 @@ test("calendar keeps UG app initialization local while PG still opens both requi
   assert.equal(pg.calls.filter((c) => c.url.pathname.endsWith("/getUserInfo.do")).length, 1);
   assert.equal(pg.calls.filter((c) => c.url.pathname.endsWith("/getSchoolCalendar.do")).length, 1);
   assert.equal(pg.calls.filter((c) => (c.init.method ?? "GET") === "GET").length, 2);
+});
+
+// YJSPT uses a five-digit year + semester code. E-Hall and the host use
+// the full academic year. These calls must agree on a single public term ID.
+function compactTermRoute(call) {
+  const path = call.url.pathname;
+  if (path.endsWith("/getUserInfo.do")) return { code: "0", data: { xnxqdm: "20251" } };
+  if (path.endsWith("/getSchoolCalendar.do")) {
+    assert.equal(call.form.xnxqdm, "20251");
+    return { msg: JSON.stringify({ QSRQ: "2025-09-01 00:00:00" }) };
+  }
+  if (path.endsWith("/xspkjgcx.do")) {
+    assert.equal(call.form.XNXQDM, "20251");
+    return payload("xspkjgcx", [
+      { KCDM: "demo", KCMC: "合成研究课程", KSJCDM: 1, JSJCDM: 2, XQ: 3, ZCBH: "001" },
+    ]);
+  }
+  if (path.endsWith("/wdksxxcx.do")) {
+    const filters = JSON.parse(call.query.querySetting);
+    assert.equal(filters.find((filter) => filter.name === "XNXQDM").value, "20251");
+    return payload("wdksxxcx", [{ KCMC: "合成考试", KSSJMS: "2025-12-01 周一(08:30-10:30)" }]);
+  }
+  if (path.endsWith("/xscjcx.do")) {
+    const row = { KCMC: "合成课程", KCDM: "demo", DYBFZCJ: 88, XF: 2 };
+    return payload("xscjcx", [
+      { ...row, XNXQDM: 20251, XNXQDM_DISPLAY: "2025-2026学年第一学期" },
+      { ...row, XNXQDM: "20242", DYBFZCJ: 0 },
+      { ...row, XNXQDM_DISPLAY: "2024-2025学年第二学期", DYBFZCJ: 75 },
+    ]);
+  }
+  if (path.endsWith("/cxjsqk.do")) {
+    assert.equal(call.url.hostname, "ehall.xidian.edu.cn");
+    assert.equal(call.form.XNXQDM, TERM);
+    return classroomsRoute(call);
+  }
+}
+
+for (const capability of ["calendar.academic", "schedule.week", "grades.list", "exam.list"]) {
+  test(`PG ${capability} reads past a successful compact getUserInfo response`, async () => {
+    const portal = "/gsapp/sys/yjsemaphome/portal/index.do";
+    const info = "/gsapp/sys/yjsemaphome/modules/pubWork/getUserInfo.do";
+    const harness = createAdapterHarness(postgraduateAdapter);
+    const { ctx, result } = await harness.invoke(capability, {}, {
+      now: Date.parse("2025-09-20T00:00:00Z"),
+      credentials: {
+        "xidian.auth/yjspt": { version: 1, service: "yjspt", cookies: [], data: { studentId: "demo" } },
+      },
+      fetch(url, init) {
+        const parsed = new URL(url);
+        assert.equal(parsed.origin, "https://yjspt.xidian.edu.cn");
+        if (parsed.pathname === "/") return { status: 302, headers: { location: portal } };
+        if (init.method === "GET") return { body: "<html></html>" };
+        const json = compactTermRoute({
+          url: parsed,
+          form: Object.fromEntries(new URLSearchParams(init.body)),
+          query: Object.fromEntries(parsed.searchParams),
+        });
+        assert.ok(json, `Unexpected route: ${parsed.pathname}`);
+        return { json };
+      },
+    });
+    const out = valid(capability, result);
+    assert.equal(out.term, TERM);
+    const paths = ctx.fetchCalls.map(({ url }) => new URL(url).pathname);
+    assert.deepEqual(paths.slice(0, 3), ["/", portal, info]);
+    assert.equal(paths.filter((path) => path === info).length, 1);
+    if (capability === "calendar.academic") assert.equal(out.currentWeek, 3);
+    if (capability === "schedule.week") assert.equal(out.days[2].slots[0].courseId, "demo");
+    if (capability === "exam.list") assert.equal(out.items[0].status, "scheduled");
+    if (capability === "grades.list") assert.deepEqual(out.items.map((i) => i.score.value), [88]);
+  });
+}
+
+test("PG term IDs round-trip through manual selections, grade history and shared classrooms", async () => {
+  const role = "postgraduate";
+  const ctx = fake(compactTermRoute);
+  const list = valid("term.list", await termList(ctx, { role, includePast: true }));
+  assert.deepEqual(list.items.map((i) => i.id), [TERM, "2024-2025-2"]);
+  assert.equal(list.currentTerm, TERM);
+  const controls = valid("query.controls", await createQueryControls(role)(ctx, { target: "grades.list" }));
+  assert.equal(controls.controls[0].initialValue, TERM);
+  const previous = controls.controls[0].options[1].value;
+  const grades = valid("grades.list", await gradesList(ctx, { role, filters: { term: previous } }));
+  assert.deepEqual(grades.items.map((i) => i.score.value), [0, 75]);
+  const explicit = fake(compactTermRoute);
+  valid("schedule.week", await scheduleWeek(explicit, { role, term: list.currentTerm }));
+  valid("exam.list", await examList(explicit, { role, term: list.currentTerm }));
+  assert.ok(!explicit.calls.some((c) => c.url.pathname.endsWith("/getUserInfo.do")));
+  valid("classroom.available", await classroomAvailable(ctx, {
+    role, buildingId: "demo-building", week: 3, weekday: 2,
+  }));
+});
+
+test("malformed source terms and undergraduate compact codes fail before downstream I/O", async () => {
+  for (const value of [null, "20253", "2025-2027-1", ["20251"], "20251?x"]) {
+    const ctx = fake(() => ({ code: "0", data: { xnxqdm: value } }));
+    await assert.rejects(calendarAcademic(ctx, { role: "postgraduate" }), { code: "source_response_invalid" });
+    assert.equal(ctx.calls.length, 2);
+  }
+  const ug = fake(() => payload("dqxnxq", [{ DM: "20251" }]));
+  await assert.rejects(termList(ug), { code: "source_response_invalid" });
+});
+
+test("PG echoes the source term and uses the schedule envelope status", async () => {
+  for (const xnxqdm of [20252, "2025-2026-2"]) {
+    const ctx = fake((call) => {
+      if (call.url.pathname.endsWith("/getUserInfo.do")) return { code: 0, data: { xnxqdm } };
+      if (call.url.pathname.endsWith("/getSchoolCalendar.do")) {
+        assert.equal(call.form.xnxqdm, String(xnxqdm));
+        return { msg: { QSRQ: "2026-02-23" } };
+      }
+      assert.equal(call.form.XNXQDM, String(xnxqdm));
+      return payload("xspkjgcx", [], 0, { extParams: { code: 0 } });
+    });
+    const out = valid("schedule.week", await scheduleWeek(ctx, { role: "postgraduate" }));
+    assert.equal(out.term, "2025-2026-2");
+    assert.equal(out.academicYear, "2025-2026");
+  }
+});
+
+test("PG calendar and timetable distinguish errors from an explicitly unpublished term", async () => {
+  const params = { role: "postgraduate", term: TERM };
+  for (const msg of ["invalid", {}, { QSRQ: "2025-02-30" }]) {
+    await assert.rejects(calendarAcademic(fake(() => ({ msg })), params), { code: "source_response_invalid" });
+  }
+  const schedule = (response) => scheduleWeek(fake((call) =>
+    call.url.pathname.endsWith("/getSchoolCalendar.do") ? { msg: { QSRQ: "2025-09-01" } } : response
+  ), params);
+  await assert.rejects(schedule({ code: "1", datas: { xspkjgcx: { rows: [] } } }), {
+    code: "source_response_invalid",
+  });
+  const out = await schedule({ code: "1", extParams: { msg: "查询学年学期的课程未发布" } });
+  assert.ok(out.days.every((day) => day.slots.length === 0));
 });
 
 test("calendar starts need not be Monday when deriving a slot date", async () => {

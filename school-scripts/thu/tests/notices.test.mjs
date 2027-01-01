@@ -1,170 +1,139 @@
 import assert from "node:assert/strict";
-import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { loadPackage, validatorFor } from "../../test-support.mjs";
+import { errors } from "@elecon/sdk";
+import { createMockContext } from "@elecon/sdk/testing";
+import { validatorFor } from "../../test-support.mjs";
+import { capabilities } from "../src/index.js";
 
-const { capabilities } = await loadPackage(
-  fileURLToPath(new URL("../src/index.js", import.meta.url)),
-);
-const validate = validatorFor("notice.list");
-const validateDetail = validatorFor("notice.detail");
-const PAGE_PREFIX = "https://app.cs.tsinghua.edu.cn/api/announce?page=";
+const ORIGIN = "https://app.cs.tsinghua.edu.cn";
+const url = (page) => ORIGIN + "/api/announce?page=" + page + "&version=0.0.0";
+const row = (id) => ({ id, title: "合成公告 " + id, content: "正文 " + id });
 
-function serve(t, pages) {
-  const original = globalThis.fetch;
-  t.after(() => {
-    globalThis.fetch = original;
-  });
-  let calls = 0;
-  globalThis.fetch = async (url, options) => {
-    calls += 1;
-    assert.equal(options?.redirect, "manual");
-    const match = /^https:\/\/app\.cs\.tsinghua\.edu\.cn\/api\/announce\?page=(\d+)&version=0\.0\.0$/.exec(
-      String(url),
-    );
-    if (!match) throw new Error(`unexpected_url:${url}`);
-    const spec = pages[Number(match[1])] ?? { status: 200, body: [] };
-    const body = typeof spec.body === "string" ? spec.body : JSON.stringify(spec.body);
-    return new Response(body, { status: spec.status ?? 200 });
-  };
-  return () => calls;
-}
-
-function assertResult(result) {
-  assert.equal(validate(result), true, JSON.stringify(validate.errors));
-}
-
-test("thu: emits public announcements with Shanghai timestamps", async (t) => {
-  const calls = serve(t, {
-    1: {
-      body: [
-        {
-          id: 74,
-          title: "关于登录需要人脸或指纹的说明",
-          content: "正文说明",
-          author: "ajax",
-          createdTime: "2026-11-27T09:44:08.909441",
-          visibleNotAfter: "3.21.1",
-        },
-        {
-          id: 70,
-          title: "更新时遇到 TUNA mirror 报错解决方案",
-          content: "另一条正文",
-          createdTime: "2026-10-10T12:06:30",
-        },
-      ],
-    },
-  });
-  const result = await capabilities["notice.list"]({}, {});
-  assertResult(result);
-  assert.equal(result.page, 1);
-  assert.equal(result.sourceSystem, "thu-info-app");
-  assert.deepEqual(result.items, [
-    {
-      id: "74",
-      title: "关于登录需要人脸或指纹的说明",
-      category: "admin",
-      source: "清华大学信息化",
-      publishedAt: "2026-11-27T01:44:08.909Z",
-    },
-    {
-      id: "70",
-      title: "更新时遇到 TUNA mirror 报错解决方案",
-      category: "admin",
-      source: "清华大学信息化",
-      publishedAt: "2026-10-10T04:06:30.000Z",
-    },
-  ]);
-  assert.equal(calls(), 1);
-});
-
-test("thu: supports page and size, and recognizes an empty page", async (t) => {
-  serve(t, {
-    2: {
-      body: [
-        { id: 55, title: "第二页第一条", createdTime: "2025-06-04T04:27:29" },
-        { id: 54, title: "第二页第二条", createdTime: "invalid" },
-      ],
-    },
-  });
-  const page2 = await capabilities["notice.list"]({}, { page: 2, size: 1 });
-  assertResult(page2);
-  assert.equal(page2.page, 2);
-  assert.equal(page2.size, 1);
-  assert.equal(page2.items.length, 1);
-  assert.equal(page2.items[0].id, "55");
-
-  const page3 = await capabilities["notice.list"]({}, { page: 3 });
-  assertResult(page3);
-  assert.deepEqual(page3.items, []);
-});
-
-test("thu: category filter is local and unknown categories return empty without fetch", async (t) => {
-  const original = globalThis.fetch;
-  t.after(() => {
-    globalThis.fetch = original;
-  });
-  globalThis.fetch = async () => {
-    throw new Error("unexpected_network");
-  };
-  assert.deepEqual(await capabilities["notice.list"]({}, { category: "academic" }), { items: [] });
-});
-
-test("thu: malformed entries are skipped and page structure changes fail", async (t) => {
-  serve(t, {
-    1: {
-      body: [
-        { id: "", title: "缺少 id" },
-        { id: 56, title: "  " },
-        { id: 57, title: "有效公告", createdTime: "2025-06-04T12:04:12.350881" },
-        { id: 57, title: "重复公告" },
-      ],
-    },
-  });
-  const result = await capabilities["notice.list"]({}, {});
-  assertResult(result);
-  assert.equal(result.items.length, 1);
-  assert.equal(result.items[0].id, "57");
-});
-
-test("thu: notice.detail finds content across bounded pages", async (t) => {
-  const calls = serve(t, {
-    1: { body: [{ id: 74, title: "第一页", content: "第一页正文" }] },
-    2: { body: [{ id: 55, title: "目标公告", content: "公告正文内容" }] },
-  });
-  const result = await capabilities["notice.detail"]({}, { id: "55" });
-  assert.equal(validateDetail(result), true, JSON.stringify(validateDetail.errors));
-  assert.deepEqual(result, { id: "55", title: "目标公告", content: "公告正文内容" });
-  assert.equal(calls(), 2);
-});
-
-test("thu: notice.detail fails when missing or invalid without unsafe networks", async (t) => {
-  serve(t, { 1: { body: [{ id: 74, title: "第一页" }] } });
-  await assert.rejects(capabilities["notice.detail"]({}, { id: "999" }), { message: "notice_missing" });
-  await assert.rejects(capabilities["notice.detail"]({}, { id: "bad id" }), { message: "notice_invalid_id" });
-});
-
-for (const [name, spec, error] of [
-  ["HTTP failure", { status: 503, body: "unavailable" }, "notice_http_failed"],
-  ["redirect", { status: 302, body: "login" }, "notice_http_failed"],
-  ["non-JSON", { status: 200, body: "<html>changed</html>" }, "notice_page_changed"],
-  ["non-array", { status: 200, body: { items: [] } }, "notice_page_changed"],
-]) {
-  test(`thu: ${name} fails without retries`, async (t) => {
-    serve(t, { 1: spec });
-    await assert.rejects(capabilities["notice.list"]({}, {}), { message: error });
-  });
-}
-
-test("thu: invalid page and size fail before networking", async (t) => {
-  const original = globalThis.fetch;
-  t.after(() => {
-    globalThis.fetch = original;
-  });
-  globalThis.fetch = async () => {
-    throw new Error("unexpected_network");
-  };
-  for (const params of [{ page: 0 }, { page: 1.5 }, { size: 0 }, { size: 101 }, { size: 1.5 }]) {
-    await assert.rejects(capabilities["notice.list"]({}, params), /notice_(page|size)_invalid/);
+function mock(...pages) {
+  const routes = {};
+  for (const [i, page] of pages.entries()) {
+    routes[url(i + 1)] = Array.isArray(page) ? { json: page } : page;
   }
+  return createMockContext({ allowedOrigins: [ORIGIN], routes });
+}
+
+async function invoke(ctx, capability, params = {}) {
+  const result = await capabilities[capability](ctx, params);
+  const validate = validatorFor(capability);
+  assert.equal(validate(result), true, JSON.stringify(validate.errors));
+  return result;
+}
+
+test("thu: reports the application as source, preserving plain text and Shanghai time", async () => {
+  const ctx = mock([{
+    id: 11, title: "  合成\t公告  ", content: " 首段\r\n\r\n第二段  内容 ",
+    createdTime: "2026-11-27T09:44:08.909441", visibleNotAfter: "2.0.0", visibleExact: "3.0.1",
+  }], []);
+  const result = await invoke(ctx, "notice.list");
+  assert.equal(result.sourceSystem, "thu-info-app");
+  assert.deepEqual(result.items, [{
+    id: "11", title: "合成 公告", content: "首段\n\n第二段  内容", source: "THU Info",
+    category: "admin", publishedAt: "2026-11-27T01:44:08.909Z",
+  }]);
+  assert.equal(result.hasNext, false);
+  assert.deepEqual(ctx.fetchCalls, [1, 2].map(page => ({ url: url(page), init: { redirect: "manual" } })));
+});
+
+test("thu: explicit offsets take precedence, impossible calendar dates and malformed times are omitted", async () => {
+  const times = ["2024-02-29 12:30", "2026-04-01T08:00:00Z", "2026-04-01T08:00:00+02:00",
+    "2026-02-29T06:01:00", "2026-11-31T08:30:00", "bad", "2026-03-10T24:30:00"];
+  const ctx = mock(times.map((createdTime, index) => ({ ...row(index + 1), createdTime })), []);
+  const result = await invoke(ctx, "notice.list");
+  assert.deepEqual(result.items.map(item => item.publishedAt), [
+    "2024-02-29T04:30:00.000Z", "2026-04-01T08:00:00.000Z", "2026-04-01T06:00:00.000Z",
+    undefined, undefined, undefined, undefined,
+  ]);
+});
+
+test("thu: default pagination exposes load-more only with evidence from the next source page", async () => {
+  const ctx = mock([row(1), row(2)], [row(3)], []);
+  const first = await invoke(ctx, "notice.list");
+  assert.equal(first.page, 1);
+  assert.equal(first.hasNext, true);
+  assert.deepEqual(first.items.map(item => item.id), ["1", "2"]);
+  const last = await invoke(ctx, "notice.list", { page: 2 });
+  assert.deepEqual(last.items.map(item => item.id), ["3"]);
+  assert.equal(last.hasNext, false);
+  const after = await invoke(ctx, "notice.list", { page: 3 });
+  assert.deepEqual(after.items, []);
+  assert.equal(after.hasNext, false);
+});
+
+test("thu: size re-pages across API boundaries without dropping or duplicating announcements", async () => {
+  const ctx = mock([row(1), row(2), row(3)], [row(3), row(4), row(5)], []);
+  for (const [page, ids, hasNext] of [[1, ["1", "2"], true], [2, ["3", "4"], true], [3, ["5"], false]]) {
+    const result = await invoke(ctx, "notice.list", { page, size: 2 });
+    assert.equal(result.page, page);
+    assert.equal(result.size, 2);
+    assert.equal(result.hasNext, hasNext);
+    assert.deepEqual(result.items.map(item => item.id), ids);
+  }
+});
+
+test("thu: invalid input and unrelated categories make no requests", async () => {
+  const ctx = mock();
+  const result = await invoke(ctx, "notice.list", { category: "academic" });
+  assert.deepEqual(result.items, []);
+  for (const params of [
+    { page: 0 }, { page: 1.5 }, { page: Number.MAX_SAFE_INTEGER },
+    { size: 0 }, { size: 101 }, { size: 1.5 }, { category: "other" },
+  ]) {
+    await assert.rejects(invoke(ctx, "notice.list", params), { code: "input_invalid_request" });
+  }
+  for (const id of ["bad id", "", "https://elsewhere.invalid"]) {
+    await assert.rejects(invoke(ctx, "notice.detail", { id }), { code: "input_invalid_request" });
+  }
+  assert.equal(ctx.fetchCalls.length, 0);
+});
+
+test("thu: skips isolated bad entries and deduplicates IDs, rejects all-invalid or repeated pages", async () => {
+  const malformed = [{ id: "", title: "missing" }, { id: 56, title: "  " }, { id: 57, title: {} }, null];
+  const ctx = mock([...malformed, row(1), row("1")], []);
+  const result = await invoke(ctx, "notice.list");
+  assert.deepEqual(result.items.map(item => item.id), ["1"]);
+  for (const invalid of [mock(malformed), mock([row(1)], [row(1)])]) {
+    await assert.rejects(invoke(invalid, "notice.list"), { code: "source_response_invalid" });
+  }
+});
+
+test("thu: detail uses the same plain text, never a supplied URL, and stops at the match", async () => {
+  const ctx = mock([row(1)], [{ ...row(2), content: "第一段\r第二段" }]);
+  const detail = await invoke(ctx, "notice.detail", { id: "2", url: "https://elsewhere.invalid" });
+  assert.deepEqual(detail, { id: "2", title: row(2).title, content: "第一段\n第二段" });
+  assert.deepEqual(ctx.fetchCalls.map(call => call.url), [url(1), url(2)]);
+});
+
+test("thu: missing detail and a source that never terminates cannot become silent empty results", async () => {
+  const ctx = mock([row(1)], []);
+  await assert.rejects(invoke(ctx, "notice.detail", { id: "42" }), { message: "notice_missing" });
+  const endless = mock(...Array.from({ length: 8 }, (_, i) => [row(i + 1)]));
+  await assert.rejects(invoke(endless, "notice.detail", { id: "42" }), { message: "notice_pagination_limit" });
+  assert.equal(endless.fetchCalls.length, 8);
+});
+
+for (const [name, response, error] of [
+  ["maintenance", { status: 503, headers: { "retry-after": "60" } }, { code: "source_unavailable", retryAfterSeconds: 60 }],
+  ["maintenance with HTTP 200", { body: "<html>系统维护中</html>" }, { code: "source_unavailable" }],
+  ["redirect", { status: 302, headers: { location: "https://elsewhere.invalid" } }, { code: "network_denied" }],
+  ["non-JSON", { body: "<html>changed</html>" }, { code: "source_response_invalid" }],
+  ["non-array", { json: { items: [] } }, { code: "source_response_invalid" }],
+]) {
+  test(`thu: ${name} fails without retry`, async () => {
+    const ctx = mock(response);
+    await assert.rejects(invoke(ctx, "notice.list"), error);
+    assert.equal(ctx.fetchCalls.length, 1);
+  });
+}
+
+test("thu: body-read cancellation propagates unchanged, including during lookahead", async () => {
+  const cancelled = errors.cancelled();
+  const body = new Response();
+  body.text = body.json = async () => { throw cancelled; };
+  const ctx = mock([row(1)], body);
+  await assert.rejects(invoke(ctx, "notice.list"), error => error === cancelled);
 });

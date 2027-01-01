@@ -10,7 +10,7 @@
 import { errors } from "@elecon/sdk";
 import { classroomDirectory } from "./classroom_directory.js";
 import { failure } from "./errors.js";
-import { dateOnly, integer, number, schoolDateTime, text } from "./normalize.js";
+import { academicTerm, dateOnly, integer, number, schoolDateTime, text } from "./normalize.js";
 import { applyQueryFilters } from "./query_filters.js";
 import { withSchoolAuth } from "./school_auth.js";
 import { createClient, parseUrl } from "./session.js";
@@ -59,11 +59,10 @@ function positive(value, label, max = 10000) {
   return result;
 }
 
-function termCode(value) {
-  const result = text(value);
-  const match = /^(\d{4})-(\d{4})-([12])$/.exec(result);
-  if (!match || Number(match[2]) !== Number(match[1]) + 1) throw new Error("academic_term_invalid");
-  return result;
+function sourceTerm(value, pg) {
+  const term = academicTerm(value, pg);
+  if (!term) throw errors.invalidResponse("academic_term_invalid");
+  return { term, wireTerm: text(value) };
 }
 
 function optional(out, key, value) {
@@ -209,14 +208,20 @@ async function currentTerm(client, pg) {
   if (pg) {
     const payload = await client.postForm(`${PG}/yjsemaphome/modules/pubWork/getUserInfo.do`, {});
     if (String(payload?.code) !== "0") throw errors.invalidResponse("academic_current_term_failed");
-    return termCode(payload?.data?.xnxqdm);
+    return sourceTerm(payload?.data?.xnxqdm, true);
   }
   const payload = await client.postForm(`${SCHEDULE}/jshkcb/dqxnxq.do`, {});
-  return termCode(resultNode(payload, "dqxnxq").rows[0]?.DM);
+  return sourceTerm(resultNode(payload, "dqxnxq").rows[0]?.DM, false);
 }
 
 async function resolveTerm(client, pg, params) {
-  if (text(params.term)) return termCode(params.term);
+  if (text(params.term)) {
+    const term = academicTerm(params.term, pg);
+    if (!term) throw errors.invalidInput("academic_term_invalid");
+    // Explicit selections come from Elecon. With no selection, echo the
+    // actual code returned by getUserInfo, including any full-year format.
+    return { term, wireTerm: pg ? term.slice(0, 4) + term.slice(-1) : term };
+  }
   await openApp(client, pg, pg ? "yjsemaphome" : "4770397878132218");
   return currentTerm(client, pg);
 }
@@ -227,15 +232,12 @@ async function termStart(client, pg, term) {
     const payload = await client.postForm(`${PG}/yjsemaphome/homeAppend/getSchoolCalendar.do`, {
       xnxqdm: term,
     });
-    let calendar = payload?.msg;
-    if (typeof calendar === "string") {
-      try {
-        calendar = JSON.parse(calendar);
-      } catch {
-        throw new Error("academic_calendar_invalid");
-      }
+    try {
+      const calendar = typeof payload?.msg === "string" ? JSON.parse(payload.msg) : payload?.msg;
+      raw = calendar?.QSRQ;
+    } catch {
+      throw errors.invalidResponse("academic_calendar_invalid");
     }
-    raw = calendar?.QSRQ;
   } else {
     const payload = await client.postForm(`${SCHEDULE}/jshkcb/cxjcs.do`, {
       XN: term.slice(0, 9),
@@ -243,9 +245,12 @@ async function termStart(client, pg, term) {
     });
     raw = resultNode(payload, "cxjcs").rows[0]?.XQKSRQ;
   }
-  const match = /^(\d{4}-\d{2}-\d{2})(?:[ T].*)?$/.exec(text(raw));
-  if (!match) throw new Error("academic_calendar_invalid");
-  return dateOnly(match[1]);
+  if (typeof raw !== "string") throw errors.invalidResponse("academic_calendar_invalid");
+  try {
+    return dateOnly(raw);
+  } catch {
+    throw errors.invalidResponse("academic_calendar_invalid");
+  }
 }
 
 function addDays(date, count) {
@@ -474,14 +479,15 @@ export async function scheduleWeek(ctx, params = {}) {
   // ADR-038 §1: the script resolves its default home query. Keep the client,
   // calendar and rotated cookies for the rest of this same read instead of
   // reopening the app and fetching the same calendar a second time.
-  const { term, startDate, currentWeek } = await readCalendar(ctx, client, pg, params);
+  const { term, wireTerm } = await resolveTerm(client, pg, params);
+  const { startDate, currentWeek } = await readCalendar(ctx, client, pg, wireTerm);
   const week = positive(params.week ?? currentWeek ?? 1, "week", MAX_WEEKS);
   const rows = await pages(
     client,
     pg ? `${PG}/wdkbapp/modules/xskcb/xspkjgcx.do` : `${SCHEDULE}/xskcb/xskcb.do`,
-    pg ? { XNXQDM: term } : { XNXQDM: term, XH: await studentId(ctx, client, params) },
+    pg ? { XNXQDM: wireTerm } : { XNXQDM: term, XH: await studentId(ctx, client, params) },
     pg ? "xspkjgcx" : "xskcb",
-    { unpublished: true },
+    { unpublished: true, statusFromEnvelope: pg },
   );
   const base = mergeAdjacent(rows.map((row) => arrangement(row, pg)));
   let allSlots;
@@ -568,12 +574,18 @@ export async function scheduleWeek(ctx, params = {}) {
   };
 }
 
-function gradeTerm(row) {
-  const raw = text(row.XNXQDM) || text(row.XNXQDM_DISPLAY);
-  if (/^\d{4}-\d{4}-[12]$/.test(raw)) return termCode(raw);
-  const match = /^(\d{4})-(\d{4})学年?第?([12一二])学期$/.exec(raw);
-  if (match) return termCode(`${match[1]}-${match[2]}-${{ 一: 1, 二: 2 }[match[3]] ?? match[3]}`);
-  throw errors.invalidResponse("academic_grade_term_missing");
+function displayTerm(value, pg) {
+  const match = typeof value === "string" && /^(\d{4}-\d{4})学年?第?([12一二])学期$/.exec(value.trim());
+  if (!match) return academicTerm(value, pg);
+  return academicTerm(`${match[1]}-${{ 一: 1, 二: 2 }[match[2]] ?? match[2]}`);
+}
+
+function gradeTerm(row, pg) {
+  const value = text(row?.XNXQDM) ? row.XNXQDM : row?.XNXQDM_DISPLAY;
+  if (!text(value)) throw errors.invalidResponse("academic_grade_term_missing");
+  const term = displayTerm(value, pg);
+  if (!term) throw errors.invalidResponse("academic_term_invalid");
+  return term;
 }
 
 function sourceStatus(value) {
@@ -669,13 +681,13 @@ export async function gradesList(ctx, params = {}) {
   params = applyQueryFilters("grades.list", params);
   const pg = postgraduate(params);
   const client = await createClient(ctx, pg ? "yjspt" : "ehall");
-  const term = await resolveTerm(client, pg, params);
+  const { term } = await resolveTerm(client, pg, params);
   const rows = await gradeRows(client, pg);
   return {
     term,
     academicYear: term.slice(0, 9),
     gradePointScale: "unknown",
-    items: rows.filter((row) => gradeTerm(row) === term).map((row) => gradeOutput(row, pg)),
+    items: rows.filter((row) => gradeTerm(row, pg) === term).map((row) => gradeOutput(row, pg)),
   };
 }
 
@@ -727,12 +739,12 @@ function examOutput(row, pg) {
 export async function examList(ctx, params = {}) {
   const pg = postgraduate(params);
   const client = await createClient(ctx, pg ? "yjspt" : "ehall");
-  const term = await resolveTerm(client, pg, params);
+  const { term, wireTerm } = await resolveTerm(client, pg, params);
   await openApp(client, pg, pg ? "wdksapp" : "4768687067472349");
   const fields = pg
     ? {
         querySetting: JSON.stringify([
-          { name: "XNXQDM", caption: "学年学期代码", builder: "equal", linkOpt: "AND", value: term },
+          { name: "XNXQDM", caption: "学年学期代码", builder: "equal", linkOpt: "AND", value: wireTerm },
           { name: "SFFBKSAP", caption: "是否发布考试安排", builder: "equal", linkOpt: "AND", value: "1" },
           {
             name: "XH",
@@ -787,14 +799,17 @@ function zoneDisplayLabel(ctx, zone, existingLabel) {
 }
 
 export async function classroomBuildings(ctx, params = {}) {
-  postgraduate(params); // Both roles use the shared undergraduate classroom app.
+  const pg = postgraduate(params); // Both roles use the shared undergraduate classroom app.
   const items = zoneFilter(classroomDirectory(), text(params.zone)).map((item) => {
     const label = zoneDisplayLabel(ctx, item.zone, item.zoneLabel);
     return label ? { ...item, zoneLabel: label } : item;
   });
   const output = { items };
   optional(output, "zone", params.zone);
-  if (text(params.term)) output.term = termCode(params.term);
+  if (text(params.term)) {
+    output.term = academicTerm(params.term, pg);
+    if (!output.term) throw errors.invalidInput("academic_term_invalid");
+  }
   return output;
 }
 
@@ -908,7 +923,7 @@ export async function classroomAvailable(ctx, params = {}) {
   }
   // Classroom APIs are shared, but the caller's term defaults follow its role.
   const termClient = pg && !text(params.term) ? await createClient(ctx, "yjspt") : client;
-  const term = await resolveTerm(termClient, pg, params);
+  const { term } = await resolveTerm(termClient, pg, params);
   const date = text(params.date) ? dateOnly(params.date) : "";
   const buildingId = text(params.buildingId);
   const buildingName = text(params.building);
@@ -1063,25 +1078,17 @@ export async function termList(ctx, params = {}) {
   const pg = postgraduate(params);
   const client = await createClient(ctx, pg ? "yjspt" : "ehall");
   await openApp(client, pg, pg ? "yjsemaphome" : "4770397878132218");
-  const term = await currentTerm(client, pg);
+  const { term } = await currentTerm(client, pg);
   const terms = new Map([[term, { id: term, name: term, academicYear: term.slice(0, 9) }]]);
   // The current-term endpoint cannot enumerate history. Only an explicit
   // includePast request reads the complete grade pages; never invent years.
   if (params.includePast === true) {
     const rows = await gradeRows(client, pg);
     for (const row of rows) {
-      const id = gradeTerm(row);
+      const id = gradeTerm(row, pg);
       if (id > term) continue;
-      let name = id;
-      const display = text(row.XNXQDM_DISPLAY);
-      if (display) {
-        try {
-          // Keep a source label only when it denotes the same normalized term.
-          if (gradeTerm({ XNXQDM_DISPLAY: display }) === id) name = display;
-        } catch {
-          // Optional invalid labels cannot override the verified identifier.
-        }
-      }
+      const display = typeof row.XNXQDM_DISPLAY === "string" ? row.XNXQDM_DISPLAY.trim() : "";
+      const name = displayTerm(display, pg) === id && !/^\d{5}$/.test(display) ? display : id;
       if (!terms.has(id) || terms.get(id).name === id)
         terms.set(id, { id, name, academicYear: id.slice(0, 9) });
     }
@@ -1092,18 +1099,18 @@ export async function termList(ctx, params = {}) {
 export async function calendarAcademic(ctx, params = {}) {
   const pg = postgraduate(params);
   const client = await createClient(ctx, pg ? "yjspt" : "ehall");
-  return readCalendar(ctx, client, pg, params);
+  const { term, wireTerm } = await resolveTerm(client, pg, params);
+  return { term, ...(await readCalendar(ctx, client, pg, wireTerm)) };
 }
 
-async function readCalendar(ctx, client, pg, params) {
-  const term = await resolveTerm(client, pg, params);
+async function readCalendar(ctx, client, pg, wireTerm) {
   await openApp(client, pg, pg ? "wdkbapp" : "4770397878132218");
-  const startDate = await termStart(client, pg, term);
+  const startDate = await termStart(client, pg, wireTerm);
   // No inferred end date/holidays: neither proven API provides those fields.
   // PDA classtable_controller.dart getCurrentWeek: elapsed calendar days / 7.
   // School days use Asia/Shanghai regardless of the device's current timezone.
   const today = new Date(ctx.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const elapsedDays = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86400000;
   const currentWeek = Math.floor(elapsedDays / 7) + 1;
-  return { term, startDate, ...(currentWeek >= 1 ? { currentWeek } : {}) };
+  return { startDate, ...(currentWeek >= 1 ? { currentWeek } : {}) };
 }
